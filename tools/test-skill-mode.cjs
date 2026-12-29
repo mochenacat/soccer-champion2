@@ -8,9 +8,9 @@
 // 幻影首次接球解锁重炮 + 提速/接应传球、霜冻跟随与增强、迷彩 5 秒且传球不打断、
 // 乾坤换位减速、天降陨石区域每秒眩晕、制导导弹范围爆炸击退、引力黑洞追踪最近敌人、
 // 乌龙球判定、门将慢球反应、赛前模式与技能选择、得分切前锋、点球 / 暂停 / 重开流程、真实键盘输入
-const { connect, waitFor } = require('./cdp.cjs');
+const { connect, waitFor, gameUrl } = require('./cdp.cjs');
 
-const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
+const URL = gameUrl();
 let cdp;
 let pass = 0, fail = 0;
 const failures = [];
@@ -104,7 +104,7 @@ async function setupTarget(i, x, y, stunned) {
 }
 
 (async () => {
-  cdp = await connect(9222);
+  cdp = await connect();
   const pageErrors = [];
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Runtime.enable');

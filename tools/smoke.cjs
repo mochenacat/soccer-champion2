@@ -1,8 +1,8 @@
 'use strict';
-const { connect, waitFor } = require('./cdp.cjs');
-const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
+const { connect, waitFor, gameUrl } = require('./cdp.cjs');
+const URL = gameUrl();
 (async () => {
-  const cdp = await connect(9222);
+  const cdp = await connect();
   const errors = [];
   cdp.events.length = 0;
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
@@ -16,6 +16,8 @@ const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
   await ev('window.__setManual(true); 1');
   const ids = JSON.parse(await ev('JSON.stringify(JSON.parse(window.render_game_to_text()).skillList.map(s=>s.id))'));
   console.log('skills:', ids.length, ids.join(','));
+  if (!ids.length) throw new Error('技能列表为空');
+  const failed = [];
   for (let k = 0; k < ids.length; k++) {
     const res = await ev(`(function(){
       const d = window.__debug;
@@ -34,6 +36,7 @@ const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
       return JSON.stringify({ ok: ok, cd: s.cd.special, event: s.eventText, ball: s.ball.powerStrike, ms: s.missiles.length });
     })()`);
     console.log(ids[k], res);
+    if (JSON.parse(res).ok !== true) failed.push(ids[k]);
   }
   // 检查异常
   for (const e of cdp.events) {
@@ -41,5 +44,8 @@ const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
     if (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error') errors.push(JSON.stringify(e.params.args).slice(0, 300));
   }
   console.log('errors:', errors.length, errors.join('\n'));
+  console.log('SMOKE pass=' + (ids.length - failed.length) + ' fail=' + failed.length);
+  if (failed.length) console.error('施放失败:', failed.join(','));
+  if (failed.length || errors.length) process.exitCode = 1;
   cdp.close();
 })().catch((e) => { console.error('ERR', e); process.exit(1); });
