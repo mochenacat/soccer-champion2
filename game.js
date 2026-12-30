@@ -9179,15 +9179,20 @@
       output.value = sound.volume + '%';
       unlockAudio();
       if (audioOut) audioOut.gain.value = sound.mute ? 0 : sound.volume / 100;
+      refreshNotice();
       try { localStorage.setItem(SOUND_STORE, JSON.stringify(sound)); } catch (_) { /* 仅本次生效 */ }
+    }
+    function refreshNotice() {
+      if (!window.AudioContext && !window.webkitAudioContext) notice.textContent = '当前浏览器不支持音效，可继续静音游戏。';
+      else if (sound.mute || !sound.volume) notice.textContent = sound.mute ? '已静音，取消勾选后可试听。' : '音量为零，调高音量后可试听。';
+      else if (!audioCtx || audioCtx.state === 'suspended') notice.textContent = '点击页面或按键盘上的任意键启用声音。';
+      else notice.textContent = '音量调整即时生效，设置保存在本机。';
     }
     function open() {
       soundFrom = state.screen;
       state.screen = 'sound';
       showPanel('sound');
-      if (!window.AudioContext && !window.webkitAudioContext) notice.textContent = '当前浏览器不支持音效，可继续静音游戏。';
-      else if (!audioCtx || audioCtx.state === 'suspended') notice.textContent = '点击页面或按键盘上的任意键启用声音。';
-      else notice.textContent = '音量调整即时生效，设置保存在本机。';
+      refreshNotice();
     }
     bind(window, 'pointerdown', unlockAudio, true);
     bind(window, 'keydown', unlockAudio, true);
@@ -9199,7 +9204,7 @@
     bind(volume, 'input', update);
     bind(mute, 'change', update);
     bind(ui, 'change', update);
-    bind(document.getElementById('sound-preview'), 'click', function () { unlockAudio(); playFx('shot'); });
+    bind(document.getElementById('sound-preview'), 'click', function () { unlockAudio(); refreshNotice(); playFx('shot'); });
     bind(document.getElementById('sound-back'), 'click', closeSound);
   }
 

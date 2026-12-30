@@ -998,7 +998,7 @@ body.pad-mode .pad-check:has(.pad-focus) { color: #fef9c3; }
 }
 @media (max-width: 470px) {
   .stadium { right: -19%; }
-  .match-banner::before {
+  .match-banner::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -1006,6 +1006,8 @@ body.pad-mode .pad-check:has(.pad-focus) { color: #fef9c3; }
     background: linear-gradient(90deg, #061b32 0%, #061b32c9 44%, transparent 72%);
   }
   .banner-copy div { max-width: 16em; }
+  #panel-menu .pen-strip-info span, #panel-menu .pad-line { font-size: .87em; }
+  #panel-menu :is(.diff-btn, .time-btn) { min-height: 2.7em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; }
