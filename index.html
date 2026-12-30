@@ -140,6 +140,19 @@
           <button class="mode-btn" id="btn-mode-skill" type="button" aria-pressed="true">技能模式</button>
           <span class="diff-desc" id="mode-desc">技能模式：在疾跑 / 滑铲之外，再为每队主控携带 1 个独特技能</span>
         </div>
+        <div class="mode-row" id="format-row" role="group" aria-label="胜负规则">
+          <span class="diff-label">胜负规则</span>
+          <button class="mode-btn" id="format-standard" data-format="standard" type="button" aria-pressed="true">默认时长</button>
+          <button class="mode-btn" id="format-timed" data-format="timed" type="button" aria-pressed="false">自定义时长</button>
+          <button class="mode-btn" id="format-race" data-format="race" type="button" aria-pressed="false">率先得分</button>
+          <div class="hidden" id="format-editor">
+            <button class="mode-btn" id="format-minus" type="button">−</button>
+            <input id="format-value" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="format-desc">
+            <span id="format-unit"></span>
+            <button class="mode-btn" id="format-plus" type="button">+</button>
+          </div>
+          <span class="diff-desc" id="format-desc" aria-live="polite"></span>
+        </div>
         <div class="skill-box" id="skill-box">
           <div class="skill-head">
             <span class="skill-title">携带独特技能 <em>双人对战可分别为 P1 和 P2 选技能</em></span>

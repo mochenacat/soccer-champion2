@@ -197,12 +197,32 @@ kbd {
   box-shadow: 0 0.25em 0.8em rgb(148 163 184 / 30%);
 }
 
+#format-row [aria-pressed="true"],
 #btn-mode-skill.active {
   color: #062a33;
   background: linear-gradient(180deg, #a5f3fc, #22d3ee);
   border-color: rgb(255 255 255 / 55%);
   box-shadow: 0 0.25em 0.8em rgb(34 211 238 / 35%);
 }
+
+#format-row { max-width: 100%; }
+#format-row .mode-btn { padding-inline: 0.78em; }
+#format-editor { display: inline-flex; align-items: center; gap: 0.32em; }
+#format-editor .mode-btn { min-width: 2.2em; padding-inline: 0.35em; }
+#format-value {
+  width: 4.8em;
+  padding: 0.25em;
+  font: inherit;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #a5f3fc;
+  background: rgb(6 14 24 / 65%);
+  border: 1px solid rgb(103 232 249 / 45%);
+  border-radius: 0.45em;
+}
+#format-value:focus-visible { outline: 2px solid #67e8f9; }
+#format-value:invalid { border-color: #fca5a5; }
 
 .skill-box {
   max-width: 52em;
