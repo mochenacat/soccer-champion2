@@ -17,19 +17,21 @@
         <p class="eyebrow">16 队锦标赛 · 本地双人 · 点球大战</p>
         <h1>绿茵冠军路 <span class="ver">2</span></h1>
         <p class="lead">像素绿茵 · 五人足球：带 <b>蓝鲸 FC</b> 从 16 强一路踢到决赛，或拉上朋友同屏对战、来一场点球对决。</p>
+        <p class="pad-line" id="pad-menu-line" role="status"></p>
         <div class="modes">
           <div class="mode-card">
             <b>单人征程</b>
-            <p><span id="card-solo-keys" class="kb-only">W / S / A / D 移动 · J 传/切 · K 射门 · L 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-solo-pad">手柄 左摇杆移动 · A 传/切 · X 射门 · B 疾跑/滑铲 · Y 独特技能 · Start 暂停</span><br><small>双后卫 + 中场 + 前锋各司其职；按住射门键蓄力、松开射出，蓄力时按上/下选角度（不显示瞄准标记）；蓄满触发重炮特效。疾跑 / 滑铲是两个模式通用的基本技能（冷却 3.2 秒）：持球按技能键疾跑短距离加速、期间普通抢断无效；无球按技能键滑铲（只判定持球者，铲中令其眩晕并直接抢断，落空则自己倒地后摇；自家禁区放铲铲倒对方持球者 = 判点球）。技能模式再携带 1 个独特技能（共 16 种，只有主控球员能用、按阵营冷却、切换球员不刷新），按独特技能键（默认 U）释放；屏幕左下角显示己方两项技能的冷却（双人对战时右下角显示 P2）。每轮得分后主控自动切到最靠前的前锋；普通模式只有疾跑 / 滑铲，不启用独特技能。<b>v3.5</b>：狂暴冲撞与空间闪现每回合开始只默认存有 1 次，开始后才按冷却回充第 2 次（至多 2 次）；迷彩球衣生效期间除隐藏敌方主控光环外，同时隐藏其头顶角标。<br><b>v3.4</b>：迷彩球衣持续期间隐藏敌方主控球员的光环；引力黑洞在当前主控身前生成并持续 3.5 秒、继续追向最近敌人；狂暴冲撞与空间闪现都最多储存 2 次（冲撞可在冲撞中直接连放、二连距离 80%；闪现两次释放间隔至少 1 秒）；魅惑持续 3 秒且对方切换主控时延续剩余时间；金身持续 2.5 秒。<br><b>v3.3</b>：技能模式每 10~20 秒刷新增益球（场上最多 2 颗，像素风缩小的球体，靠近自动拾取，随机获得移速 / 射门力量 / 射门精度 / 技能冷却缩短 / 传球不被断 / 护球稳定等 8 种增益，统一持续 5 秒，拾取有提示与状态栏倒计时）；乾坤换位后对方主控减速 45% 持续 3 秒；天降陨石留下 3 秒区域每秒眩晕敌人；迷彩持续 5 秒且传球不打断；制导导弹命中范围爆炸击退眩晕；冰墙可放门前或身前、我方穿过、重炮可击碎；引力黑洞中速追踪最近敌人；幻影移速 +12% 且对队友传球响应更灵敏。此前调整保留：主控贴地光环、时光停滞（4 秒暗屏仅主控与门将可动）、金身全队 +25% 加速、冰墙 3 秒、霜冻跟随、幻影首接解锁重炮、迷彩传球不解除、乌龙球判定与门将慢球出击</small></p>
+            <p><span id="card-solo-keys" class="kb-only">W / S / A / D 移动 · J 传/切 · K 射门 · L 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-solo-pad"></span><br><small>双后卫 + 中场 + 前锋各司其职；按住射门键蓄力、松开射出，蓄力时按上/下选角度（不显示瞄准标记）；蓄满触发重炮特效。疾跑 / 滑铲是两个模式通用的基本技能（冷却 3.2 秒）：持球按技能键疾跑短距离加速、期间普通抢断无效；无球按技能键滑铲（只判定持球者，铲中令其眩晕并直接抢断，落空则自己倒地后摇；自家禁区放铲铲倒对方持球者 = 判点球）。技能模式再携带 1 个独特技能（共 16 种，只有主控球员能用、按阵营冷却、切换球员不刷新），按独特技能键释放；屏幕左下角显示己方两项技能的冷却（双人对战时右下角显示 P2）。每轮得分后主控自动切到最靠前的前锋；普通模式只有疾跑 / 滑铲，不启用独特技能。<b>v3.5</b>：狂暴冲撞与空间闪现每回合开始只默认存有 1 次，开始后才按冷却回充第 2 次（至多 2 次）；迷彩球衣生效期间除隐藏敌方主控光环外，同时隐藏其头顶角标。<br><b>v3.4</b>：迷彩球衣持续期间隐藏敌方主控球员的光环；引力黑洞在当前主控身前生成并持续 3.5 秒、继续追向最近敌人；狂暴冲撞与空间闪现都最多储存 2 次（冲撞可在冲撞中直接连放、二连距离 80%；闪现两次释放间隔至少 1 秒）；魅惑持续 3 秒且对方切换主控时延续剩余时间；金身持续 2.5 秒。<br><b>v3.3</b>：技能模式每 10~20 秒刷新增益球（场上最多 2 颗，像素风缩小的球体，靠近自动拾取，随机获得移速 / 射门力量 / 射门精度 / 技能冷却缩短 / 传球不被断 / 护球稳定等 8 种增益，统一持续 5 秒，拾取有提示与状态栏倒计时）；乾坤换位后对方主控减速 45% 持续 3 秒；天降陨石留下 3 秒区域每秒眩晕敌人；迷彩持续 5 秒且传球不打断；制导导弹命中范围爆炸击退眩晕；冰墙可放门前或身前、我方穿过、重炮可击碎；引力黑洞中速追踪最近敌人；幻影移速 +12% 且对队友传球响应更灵敏。此前调整保留：主控贴地光环、时光停滞（4 秒暗屏仅主控与门将可动）、金身全队 +25% 加速、冰墙 3 秒、霜冻跟随、幻影首接解锁重炮、迷彩传球不解除、乌龙球判定与门将慢球出击</small></p>
           </div>
           <div class="mode-card">
             <b>双人对战</b>
-            <p><span id="card-p1-keys" class="kb-only">P1 W / S / A / D 移动 · G 传/切 · H 射门 · J 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-p1-pad">P1 手柄 左摇杆移动 · A 传/切 · X 射门 · B 疾跑/滑铲 · Y 独特技能</span><br><span id="card-p2-keys" class="kb-only">P2 ↑ / ↓ / ← / → 移动 · , 传/切 · . 射门 · / 加速/滑铲 · ; 独特技能</span><span class="pad-only" id="card-p2-pad">P2 第二只手柄 左摇杆移动 · A 传/切 · X 射门 · B 疾跑/滑铲 · Y 独特技能</span><br><small>键位可在「按键设置」里改；技能模式下 P1 / P2 各自在屏幕左下 / 右下看到自己的冷却面板；开球权轮流，平局可选点球大战或金球制胜。支持手柄：左摇杆 / 十字键 选择菜单、A 确认、B 返回、Start 暂停 / 确认；对战时第二只手柄控制 P2，可与键盘混用</small></p>
+            <p><span id="card-p1-keys" class="kb-only">P1 W / S / A / D 移动 · G 传/切 · H 射门 · J 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-p1-pad"></span><br><span id="card-p2-keys" class="kb-only">P2 ↑ / ↓ / ← / → 移动 · , 传/切 · . 射门 · / 加速/滑铲 · ; 独特技能</span><span class="pad-only" id="card-p2-pad"></span><br><small>可在「按键设置」中分别选择 P1 和 P2 的手柄或使用键鼠。技能模式下两队的冷却面板分别在左下和右下。开球权轮流，平局可选点球大战或金球制胜。</small></p>
           </div>
         </div>
         <div class="pen-strip">
           <div class="pen-strip-info">
             <b>点球大战</b>
+            <span class="pad-brief">单人守门拦下 3 球即胜。双人先罚 5 球再换边。轻按射门键助跑，触球时上下定向，守门时按方向和传球键扑救。</span>
             <span>单人守门挑战：你只当门将扑 AI 踢出的点球（阻止 3 球即胜）；双人点球大战与平局后的点球大战都是<b>踢五防五</b>——先罚方连罚 5 球（对方守 5 球），再换对方连罚 5 球，5 : 5 才进入突然死亡。射门只用一个键——按一下射手就从远处助跑冲上来，不用选力度，触球瞬间按上/下定方向（隐藏瞄准提示）。平局后单人点球大战你先罚 5 球（AI 守门）再守 5 球（AI 主罚）。比赛中带球进禁区被铲倒也会判点球（点球球速固定 1220，对方门将 AI 会按来球起跳或站定）</span>
           </div>
           <div class="pen-strip-actions">
@@ -52,12 +54,11 @@
           <span class="diff-desc" id="time-desc">标准局：推荐，攻守都有余地</span>
         </div>
         <div class="actions">
-          <button class="btn primary" id="btn-start" type="button">开始征程 <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd></button>
+          <button class="btn primary" id="btn-start" type="button">开始征程 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
           <button class="btn" id="btn-versus" type="button">双人对战</button>
           <button class="btn ghost" id="btn-keys" type="button">按键设置</button>
         </div>
-        <p class="pad-line" id="pad-menu-line">手柄：未连接（接上 USB / 蓝牙手柄后按任意键即可识别；左摇杆 / 十字键 选择 · A 确认 · B 返回）</p>
-        <p class="tip">单人：16 强 → 8 强 → 半决赛 → 决赛，赢球赚金币，6 项强化各 4 级；平局可选「点球大战」或「金球制胜」。双人：60 / 90 / 120 秒，平局同样二选一。点球大战都是踢五防五：先罚方连罚 5 球、再换对方连罚 5 球（不再一人一个轮流罚），5 : 5 才进入突然死亡；按一下射门键，射手从远处助跑冲上来，力度固定不用蓄力，触球瞬间按上/下定方向（不显示瞄准提示）。点击「开始征程」或「双人对战」后先进入<b>赛前设置</b>：可选<b>普通模式</b>或<b>技能模式</b>。<b>疾跑 / 滑铲是基本技能</b>（持球按技能键疾跑、无球按技能键滑铲，冷却 3.2 秒，两种模式都能用）；<b>技能模式</b>下再为每队主控从 16 个独特技能中携带 1 个（按独特技能键释放，冷却按阵营记，只有主控球员能放，AI 不主动放，切换主控不刷新冷却）。屏幕<b>下方左右两边</b>分别显示双方冷却：左下单人 / P1，右下双人 P2（基本技能 + 独特技能各一条，含图标、名称、剩余秒数与回充进度）。带球进对方禁区被放铲铲倒、或在自家禁区铲倒对方持球者都会判罚点球：禁区犯规先由裁判鸣哨判罚并提示「犯规，点球」，被犯规一方主罚一脚（球速固定 1220），单人征程你主罚时对方门将是 AI（按难度读方向起跳 / 站定；慢速球被挡到会直接没收，高速球一律扑出），罚进后比分 +1 并由失球方开球，被扑出则比赛继续；每轮得分后（无论哪方得分）主控都会自动切到当前站位最靠前的前锋。<br><kbd class="kb-only">1</kbd> 暂停（<kbd class="kb-only">Esc</kbd> 也可） · <kbd class="kb-only">R</kbd> 重开 · <kbd class="kb-only">2</kbd> 全屏 · 暂停 / 全屏可在「按键设置 · 全局快捷键」里改绑 · 点球守门时 <kbd class="kb-only">空格</kbd> 扑救。手柄默认映射：左摇杆 / 十字键 移动 · A 传/切（守门也可扑救）· X 射门（按住蓄力）· B 疾跑/滑铲 · Y 独特技能 · Start 暂停 / 确认 · B 面板返回；赛前菜单与「按键设置 · 手柄」可调死区、灵敏度、B/X 射门布局与震动，提示文字会随最近使用的设备在键盘与手柄之间自动切换</p>
+        <p class="tip">单人：16 强 → 8 强 → 半决赛 → 决赛，赢球赚金币，6 项强化各 4 级；平局可选「点球大战」或「金球制胜」。双人：60 / 90 / 120 秒，平局同样二选一。点球大战都是踢五防五：先罚方连罚 5 球、再换对方连罚 5 球（不再一人一个轮流罚），5 : 5 才进入突然死亡；按一下射门键，射手从远处助跑冲上来，力度固定不用蓄力，触球瞬间按上/下定方向（不显示瞄准提示）。点击「开始征程」或「双人对战」后先进入<b>赛前设置</b>：可选<b>普通模式</b>或<b>技能模式</b>。<b>疾跑 / 滑铲是基本技能</b>（持球按技能键疾跑、无球按技能键滑铲，冷却 3.2 秒，两种模式都能用）；<b>技能模式</b>下再为每队主控从 16 个独特技能中携带 1 个（按独特技能键释放，冷却按阵营记，只有主控球员能放，AI 不主动放，切换主控不刷新冷却）。屏幕<b>下方左右两边</b>分别显示双方冷却：左下单人 / P1，右下双人 P2（基本技能 + 独特技能各一条，含图标、名称、剩余秒数与回充进度）。带球进对方禁区被放铲铲倒、或在自家禁区铲倒对方持球者都会判罚点球：禁区犯规先由裁判鸣哨判罚并提示「犯规，点球」，被犯规一方主罚一脚（球速固定 1220），单人征程你主罚时对方门将是 AI（按难度读方向起跳 / 站定；慢速球被挡到会直接没收，高速球一律扑出），罚进后比分 +1 并由失球方开球，被扑出则比赛继续；每轮得分后（无论哪方得分）主控都会自动切到当前站位最靠前的前锋。<br><span class="kb-only"><kbd>Esc</kbd> 暂停 · <kbd>R</kbd> 重开 · <kbd>空格</kbd> 点球扑救 · 暂停 / 全屏可在「按键设置」中改绑。 </span>在「按键设置」的手柄区可调整死区、灵敏度、按键布局、双人分工和震动反馈。</p>
       </section>
 
       <!-- 赛前设置：普通模式 / 技能模式 与携带技能 -->
@@ -75,7 +76,7 @@
           <div class="skill-head">
             <span class="skill-title">携带独特技能 <em>技能模式：每队携带 1 个独特技能（双人对战 P1 / P2 分别选择，只有主控球员能释放）</em></span>
             <div class="skill-targets" id="skill-targets">
-              <button class="target-btn active" type="button" data-target="0" aria-pressed="true">单人</button>
+              <button class="target-btn hidden" type="button" data-target="0" aria-pressed="true">单人</button>
               <button class="target-btn" type="button" data-target="1" aria-pressed="false">双人 P1</button>
               <button class="target-btn" type="button" data-target="2" aria-pressed="false">双人 P2</button>
             </div>
@@ -85,8 +86,8 @@
           <p class="skill-off-note hidden" id="skill-off-note">普通模式不携带独特技能：独特技能键无效，只保留疾跑 / 滑铲基本技能，也不会有冰墙 / 导弹 / 黑洞等特殊效果，只比拼传控与射门。</p>
         </div>
         <div class="actions">
-          <button class="btn primary" id="btn-setup-start" type="button">开始比赛 <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd></button>
-          <button class="btn ghost" id="btn-setup-back" type="button">返回主菜单 <kbd class="kb-only">Esc</kbd><kbd class="pad-only">B</kbd></button>
+          <button class="btn primary" id="btn-setup-start" type="button">开始比赛 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
+          <button class="btn ghost" id="btn-setup-back" type="button">返回主菜单 <kbd class="kb-only">Esc</kbd><kbd class="pad-only" data-pad="back">B</kbd></button>
         </div>
       </section>
 
@@ -103,7 +104,7 @@
           <span class="diff-desc"><span id="diff-desc-pause">对手慢半拍、门将反应迟钝，射门更有力，适合刚上手</span><span id="diff-pause-note"></span></span>
         </div>
         <div class="actions">
-          <button class="btn primary" id="btn-resume" type="button">继续比赛 <kbd class="kb-only">P</kbd><kbd class="pad-only">Start</kbd></button>
+          <button class="btn primary" id="btn-resume" type="button">继续比赛 <kbd class="kb-only">Esc</kbd><kbd class="pad-only" data-pad="pause">Start</kbd></button>
           <button class="btn" id="btn-restart" type="button">重开本场 <kbd class="kb-only">R</kbd></button>
           <button class="btn ghost" id="btn-quit" type="button">返回主菜单</button>
         </div>
@@ -141,7 +142,7 @@
         <p class="scoreline" id="champ-score">决赛 蓝鲸 FC 3 : 1 赤焰王朝</p>
         <p class="coins" id="champ-coins">金币结余 0</p>
         <div class="actions">
-          <button class="btn primary" id="btn-again" type="button">再来一次 <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd></button>
+          <button class="btn primary" id="btn-again" type="button">再来一次 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
           <button class="btn ghost" id="btn-home" type="button">返回主菜单</button>
         </div>
       </section>
@@ -153,7 +154,7 @@
         <p class="scoreline" id="vs-score">蓝鲸 FC 2 : 1 赤焰王朝</p>
         <p class="coins" id="vs-note">P1 操控蓝鲸 FC（左，蓝），P2 操控赤焰王朝（右，红）</p>
         <div class="actions">
-          <button class="btn primary" id="btn-vs-again" type="button">再来一局 <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd></button>
+          <button class="btn primary" id="btn-vs-again" type="button">再来一局 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
           <button class="btn ghost" id="btn-vs-home" type="button">返回主菜单</button>
         </div>
       </section>
@@ -193,7 +194,7 @@
         <p class="pen-history" id="pen-end-history">第 1 轮 扑出 · 第 2 轮 进球 · …</p>
         <p class="coins" id="pen-end-note">点球大战不计入金币与强化</p>
         <div class="actions">
-          <button class="btn primary" id="btn-pen-again" type="button">再来一局 <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd></button>
+          <button class="btn primary" id="btn-pen-again" type="button">再来一局 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
           <button class="btn ghost" id="btn-pen-home" type="button">返回主菜单</button>
         </div>
       </section>
@@ -249,8 +250,12 @@
             </div>
           </div>
           <div class="keygroup padgroup" id="pad-group">
-            <h3>手柄（Gamepad）<span class="pad-badge" id="pad-status">未连接</span></h3>
-            <p class="keygroup-note" id="pad-map-note">当前映射：左摇杆 / 十字键 移动 · A 传/切（守门也可扑救）· X 射门（按住蓄力，松开射出）· B 疾跑/滑铲 · Y 独特技能 · Start 暂停 / 面板确认 · B 面板返回。双人模式第一只手柄控制 P1、第二只控制 P2；未接手柄的玩家继续用键盘 / 鼠标，互不影响。</p>
+            <h3>手柄<span class="pad-badge" id="pad-status">未连接</span><span id="pad-identify"></span></h3>
+            <div class="pad-opts pad-assign">
+              <label><strong>P1</strong><select id="pad-p1" aria-label="P1 手柄"></select></label>
+              <label><strong>P2</strong><select id="pad-p2" aria-label="P2 手柄"></select></label>
+            </div>
+            <p class="keygroup-note" id="pad-map-note"></p>
             <div class="pad-opts">
               <label>摇杆死区
                 <select id="pad-deadzone">
@@ -272,12 +277,18 @@
                   <option value="b">A 传 · B 射门 · X 技能 · Y 独特</option>
                 </select>
               </label>
+              <label>自动优先
+                <select id="pad-player">
+                  <option value="p1" selected>P1</option>
+                  <option value="p2">P2</option>
+                </select>
+              </label>
               <label class="pad-check"><input type="checkbox" id="pad-rumble" checked> 震动反馈</label>
               <button class="btn small" id="pad-reset" type="button">恢复手柄默认</button>
             </div>
           </div>
         </div>
-        <p class="keymsg" id="keys-msg">点一个键位格开始录制，再按键盘键或鼠标左/中/右键完成绑定；录制时按 Esc 取消。手柄无需录制：连接后即按下方「手柄」区的默认映射工作，可在那里调整死区 / 灵敏度 / 布局 / 震动，也可用左摇杆或十字键移动焦点、A 确认、B 返回。</p>
+        <p class="keymsg" id="keys-msg"></p>
         <div class="actions">
           <button class="btn" id="btn-keys-reset" type="button">恢复默认键位</button>
           <button class="btn primary" id="btn-keys-back" type="button">完成并返回</button>
