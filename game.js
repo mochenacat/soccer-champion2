@@ -238,28 +238,28 @@
       desc: '2.5 秒金身作用于我方所有球员（含门将与幻影）：免疫眩晕、冰冻、减速、沉默、魅惑以及普通抢断与滑铲，球权受保护；期间全队移动速度提升 25%。',
       limit: '冷却 12 秒 · 持续 2.5 秒 · 我方全队 + 加速 25%' },
     { id: 'missile', name: '制导导弹', icon: '弹', color: '#fb923c', tag: '追踪 · 范围爆炸', cd: 14, short: '追踪对方主控，命中爆炸击退并眩晕',
-      desc: '无需持球：发射一枚自动追踪对方主控球员的制导导弹（单人模式追踪对方前锋，双人模式追踪对方真人主控）。命中后触发范围爆炸（半径 130）：直接命中者掉球并眩晕 0.95 秒，范围内的其他敌方球员被向外击退并眩晕 0.6 秒；金身可以弹开导弹，闪现可以甩开。',
-      limit: '冷却 14 秒 · 追踪 2.6 秒 · 爆炸半径 130 · 眩晕 0.95 / 0.6 秒' },
-    { id: 'clone', name: '幻影分身', icon: '分', color: '#67e8f9', tag: '分身 · 增强', cd: 18, short: '5 秒内己方多出两名更敏捷的 AI 队友',
-      desc: '接下来 5 秒内为己方增加两名和普通球员一样的 AI 幻影（会跑位、抢球、带球、传球、射门，也会被抢断与技能命中）；幻影移动速度提高 12%，对队友的传球响应更灵敏（队友传球时会主动提前接应、启动更快）；每名幻影在首次接到球之前只能普通射门，首次接球后解锁大力射门；时间到自动消散，同一方同时只能存在一对。',
-      limit: '冷却 18 秒 · 持续 5 秒 · 速度 +12% · 接应传球更灵敏' },
-    { id: 'flash', name: '空间闪现', icon: '闪', color: '#22d3ee', tag: '瞬移 · 机动', cd: 9, maxCharges: 2, short: '朝按键方向瞬移 170 像素，可储存 2 次',
-      desc: '沿当前按下的移动方向（没按方向时沿最近移动朝向）瞬间瞬移 170 像素，可越过球员；带球时球随人走；不能穿过冰墙或越出边线。每回合开始只默认存有 1 次，开始后按 9 秒冷却回充第 2 次（至多 2 次）；两次释放之间至少间隔 1 秒。',
-      limit: '每回合起始 1 次 · 至多 2 次 · 9 秒回充 · 间隔 1 秒 · 距离 170 像素' },
+      desc: '无需持球：发射一枚自动追踪对方主控球员的制导导弹（单人模式追踪对方前锋，双人模式追踪对方真人主控）。命中后触发范围爆炸（半径 170）：直接命中者掉球并眩晕 0.95 秒，范围内的其他敌方球员被向外击退并眩晕 0.6 秒；金身可以弹开导弹，闪现可以甩开。',
+      limit: '冷却 14 秒 · 追踪 2.6 秒 · 爆炸半径 170 · 眩晕 0.95 / 0.6 秒' },
+    { id: 'clone', name: '幻影分身', icon: '分', color: '#67e8f9', tag: '分身 · 增强', cd: 15, short: '召唤两名强力抢断、接传球能重炮射门的幻影',
+      desc: '召唤两名 AI 幻影，持续 5 秒。幻影移速提高 25%，抢断半径增加 10 像素，会提前跑位接应。每名幻影首次接到己方主控的传球时会立即踢出一记重炮，受沉默时无法射门。抢断、捡球或接普通队友的传球不消耗这次机会。',
+      limit: '冷却 15 秒 · 持续 5 秒 · 移速 +25% · 抢断半径 +10' },
+    { id: 'flash', name: '空间闪现', icon: '闪', color: '#22d3ee', tag: '瞬移 · 机动', cd: 12, maxCharges: 2, short: '朝按键方向瞬移 150 像素，可储存 2 次',
+      desc: '沿当前按下的移动方向（没按方向时沿最近移动朝向）瞬间瞬移 150 像素，可越过球员；带球时球随人走；不能穿过冰墙或越出边线。每回合开始只默认存有 1 次，开始后按 12 秒冷却回充第 2 次（至多 2 次）；两次释放之间至少间隔 1 秒。',
+      limit: '每回合起始 1 次 · 至多 2 次 · 12 秒回充 · 间隔 1 秒 · 距离 150 像素' },
     { id: 'stop', name: '时光停滞', icon: '停', color: '#c4b5fd', tag: '时间 · 停滞', cd: 18, short: '时间静止 4 秒，仅双方主控与门将能动',
       desc: '让时间凝固 4 秒：画面变暗，只有双方主控球员保持明亮并能移动（单人模式对方主控为对方前锋），双方门将也能移动，其余球员全部静止；停滞期间无法切换主控球员。',
       limit: '冷却 18 秒 · 持续 4 秒 · 仅主控与门将可动' },
     { id: 'frost', name: '霜冻陷阱', icon: '霜', color: '#93c5fd', tag: '减速 · 冰冻', cd: 11, short: '跟随自身移动的冰霜领域，减速并冻结敌人',
       desc: '以自身为中心展开半径 96、持续 5 秒的霜冻领域，并跟随你一起移动：敌人进入后减速 50%，连续停留 0.7 秒被冰冻 1.3 秒（随后 2.5 秒免疫再次冰冻）；金身免疫。',
       limit: '冷却 11 秒 · 持续 5 秒 · 半径 96 · 跟随施法者' },
-    { id: 'power', name: '蓄力重炮', icon: '炮', color: '#f97316', tag: '暴力射门', cd: 12, short: '立刻踢出满蓄力重炮，只能门将防守',
-      desc: '必须持球发动：立刻朝对方球门踢出一记满蓄力重炮（按住上/下可选射门角度），球速极快且不会被打断；场上球员无法拦截或抢断，冰墙也会被直接击碎，只有对方门将可以扑救。无球按下不触发、不进冷却。',
+    { id: 'power', name: '蓄力重炮', icon: '炮', color: '#f97316', tag: '暴力射门', cd: 12, short: '击晕沿途敌人，只有门将能阻挡',
+      desc: '必须持球发动：立刻朝对方球门踢出一记满蓄力重炮（按住上/下可选射门角度），球速极快且不会被打断；击晕沿途的敌方场上球员 0.6 秒，金身免疫，场上球员无法拦截或抢断，冰墙也会被直接击碎，只有对方门将可以扑救。无球按下不触发、不进冷却。',
       limit: '冷却 12 秒 · 需持球 · 只能被门将防守' },
     { id: 'silence', name: '静默领域', icon: '默', color: '#c084fc', tag: '沉默 · 控制', cd: 12, short: '沉默周围敌人并大幅减速',
-      desc: '以自身为中心 180 像素释放沉默脉冲：范围内的敌方场上球员沉默 2.2 秒（不能传球、射门或使用技能）并减速 45%；金身免疫。',
-      limit: '冷却 12 秒 · 半径 180 · 沉默 2.2 秒 · 减速 45%' },
-    { id: 'camo', name: '迷彩球衣', icon: '迷', color: '#86efac', tag: '隐身 · 混淆', cd: 16, short: '5 秒隐身，全员球衣同色',
-      desc: '5 秒迷彩隐身：AI 对手不盯防、不追抢、不滑铲你，期间双方所有球员球衣变成相同的迷彩绿让真人对手也难以分辨，并隐藏敌方当前主控球员的脚下光环与头顶角标（其他球员不受影响，效果结束恢复）；传球不会解除迷彩（传球行为不打断迷彩，传球后仍保持同色），只有射门或被抢断才会现形。',
+      desc: '以自身为中心 200 像素释放沉默脉冲：范围内的敌方场上球员沉默 2.2 秒（不能传球、射门或使用技能）并减速 45%；金身免疫。',
+      limit: '冷却 12 秒 · 半径 200 · 沉默 2.2 秒 · 减速 45%' },
+    { id: 'camo', name: '迷彩球衣', icon: '迷', color: '#86efac', tag: '隐身 · 混淆', cd: 16, short: '全员同色，敌方普通球员停止追球',
+      desc: '迷彩持续 5 秒，双方球衣变为迷彩绿，敌方主控的光环和头顶角标隐藏。敌方普通球员回守阵型，不主动追球，敌方主控与门将仍能行动。传球后迷彩继续生效，施法者射门或被抢断时现形。',
       limit: '冷却 16 秒 · 持续 5 秒 · 传球不打断 · 射门 / 被断现形' },
     { id: 'charm', name: '魅惑', icon: '魅', color: '#f472b6', tag: '控制 · 颠倒', cd: 13, short: '颠倒对方主控球员的方向控制',
       desc: '对对方主控球员施加 3 秒魅惑：上下左右方向控制完全颠倒（单人模式作用于对方前锋，双人模式作用于对方真人主控）；魅惑期间对方切换主控球员时，魅惑效果与剩余时间会延续到新的主控球员身上，不重置也不提前解除；金身免疫。',
@@ -267,24 +267,24 @@
     { id: 'thunder', name: '雷霆链锁', icon: '雷', color: '#fde047', tag: '连锁 · 爆发', cd: 14, short: '闪电连锁击中附近至多 3 名敌人',
       desc: '释放瞬间以自身为起点，在 280 像素内连锁劈中至多 3 名敌人：每人眩晕 0.85 秒，持球者直接掉球；金身免疫。范围内没有敌人时不触发、不进冷却。',
       limit: '冷却 14 秒 · 范围 280 · 最多 3 人 · 眩晕 0.85 秒' },
-    { id: 'vortex', name: '引力黑洞', icon: '洞', color: '#818cf8', tag: '聚怪 · 坍缩', cd: 18, short: '身前生成黑洞，追向最近敌人并拉扯坍缩',
+    { id: 'vortex', name: '引力黑洞', icon: '洞', color: '#818cf8', tag: '聚怪 · 坍缩', cd: 15, short: '身前生成黑洞，追向最近敌人并拉扯坍缩',
       desc: '在当前主控球员前方 230 像素处制造持续 3.5 秒、半径 125 的引力黑洞：黑洞会以中速（约 100 像素/秒）持续朝距离最近的敌方场上球员靠近，不断把范围内的敌人往中心拉并减速；黑洞坍缩时范围内敌人眩晕 0.7 秒，持球者掉球；金身免疫。',
-      limit: '冷却 18 秒 · 持续 3.5 秒 · 半径 125 · 身前生成 · 自动追最近敌人' },
-    { id: 'meteor', name: '天降陨石', icon: '陨', color: '#fb7185', tag: '延迟 · 区域', cd: 16, short: '1 秒后陨石砸向对方主控，留下 3 秒区域每秒眩晕',
+      limit: '冷却 15 秒 · 持续 3.5 秒 · 半径 125 · 身前生成 · 自动追最近敌人' },
+    { id: 'meteor', name: '天降陨石', icon: '陨', color: '#fb7185', tag: '延迟 · 区域', cd: 15, short: '1 秒后陨石砸向对方主控，留下 3 秒区域每秒眩晕',
       desc: '锁定对方主控球员当前脚下位置，1 秒后陨石砸落：半径 112 内的敌人眩晕 1.15 秒并掉球，可被走位、闪现或位移躲开；砸落后原地形成持续 3 秒的陨石区域，区域内每隔 1 秒眩晕一次敌人（每次 0.55 秒）；金身免疫。',
-      limit: '冷却 16 秒 · 延迟 1 秒 · 区域 3 秒 · 每秒眩晕' },
-    { id: 'swap', name: '乾坤换位', icon: '换', color: '#38bdf8', tag: '换位 · 减速', cd: 16, short: '与对方主控瞬间换位，并减速对方 45%',
+      limit: '冷却 15 秒 · 延迟 1 秒 · 区域 3 秒 · 每秒眩晕' },
+    { id: 'swap', name: '乾坤换位', icon: '换', color: '#38bdf8', tag: '换位 · 减速', cd: 12, short: '与对方主控瞬间换位，并减速对方 45%',
       desc: '与对方主控球员瞬间交换位置：各自带着脚下的球换位，自由球留在原地；换位后对对方主控球员施加持续 3 秒、降低 45% 移动速度的减速效果；目标处于金身时无法换位。金身与换位期间均不会被打断。',
-      limit: '冷却 16 秒 · 瞬发 · 换位后对方减速 45% / 3 秒' },
-    { id: 'ram', name: '狂暴冲撞', icon: '撞', color: '#f43f5e', tag: '冲撞 · 破阵', cd: 14, maxCharges: 2, short: '沿方向冲撞，可储存 2 次连续释放',
-      desc: '沿当前按下的方向（没按则沿朝向）发起 0.65 秒狂暴冲撞：途中撞到的敌人眩晕 0.95 秒并被击退，持球者直接掉球；金身无效，撞到冰墙会提前停下。每回合开始只默认存有 1 次，开始后按 14 秒冷却回充第 2 次（至多 2 次）；冲撞中或刚结束时再次按键可直接衔接下一次冲撞（不卡顿、不吞键），连续释放的第二次冲撞距离衰减为 80%。',
-      limit: '每回合起始 1 次 · 至多 2 次 · 14 秒回充 · 持续 0.65 秒 · 二连距离 80%' },
+      limit: '冷却 12 秒 · 瞬发 · 换位后对方减速 45% / 3 秒' },
+    { id: 'ram', name: '狂暴冲撞', icon: '撞', color: '#f43f5e', tag: '冲撞 · 破阵', cd: 13, maxCharges: 2, short: '沿方向冲撞，可储存 2 次连续释放',
+      desc: '沿当前按下的方向（没按则沿朝向）以 504 像素/秒的速度冲撞 0.65 秒：途中撞到的敌人眩晕 0.95 秒并被击退，持球者直接掉球；金身无效，撞到冰墙会提前停下。每回合开始只默认存有 1 次，开始后按 13 秒冷却回充第 2 次（至多 2 次）；冲撞中或刚结束时再次按键可直接衔接下一次冲撞（不卡顿、不吞键），连续释放的第二次冲撞距离衰减为 80%。',
+      limit: '每回合起始 1 次 · 至多 2 次 · 13 秒回充 · 持续 0.65 秒 · 二连距离 80%' },
   ];
   const SKILL_COUNT = SKILLS.length;
   const SKILL_ID = {};
   for (let k = 0; k < SKILL_COUNT; k++) SKILL_ID[SKILLS[k].id] = k;
   // 技能参数（集中在此，调平衡只改这一段）
-  const FLASH_DIST = 170;          // 空间闪现距离
+  const FLASH_DIST = 150;          // 空间闪现距离
   const FLASH_MAX_CHARGES = 2;     // 空间闪现最多储存次数
   const FLASH_MIN_GAP = 1.0;       // 空间闪现两次释放的最小间隔（秒）
   const WALL_GOAL_DIST = 96;       // 冰墙距本方门线的距离
@@ -300,12 +300,14 @@
   const MISSILE_LIFE = 2.6;        // 制导导弹最长飞行时间
   const MISSILE_STUN = 0.95;       // 直接命中眩晕
   const MISSILE_HIT_R = 24;        // 命中判定半径
-  const MISSILE_BLAST_R = 130;     // 命中后的范围爆炸半径
+  const MISSILE_BLAST_R = 170;     // 命中后的范围爆炸半径
   const MISSILE_BLAST_STUN = 0.60; // 爆炸范围内其他敌人的眩晕时长
   const MISSILE_KNOCK = 380;       // 爆炸击退初速度（像素/秒）
   const CLONE_LIFE = 5.0;          // 幻影分身持续
   const CLONE_COUNT = 2;           // 每方同时存在的幻影数量
-  const CLONE_SPEED_MUL = 1.12;    // 幻影移动速度倍率（略微提高）
+  const CLONE_SPEED_MUL = 1.25;    // 幻影移动速度倍率
+  const CLONE_STEAL_BONUS = 10;    // 幻影额外抢断半径
+  const POWER_STUN = 0.60;         // 重炮沿途命中眩晕（同一脚只晕每人一次）
   const CLONE_PASS_LEAD = 0.19;    // 幻影接应队友传球时的提前量（比普通 AI 的 0.10 更灵敏）
   const STOP_TIME = 4.0;           // 时光停滞持续（秒）
   const FROST_R = 96;              // 霜冻领域半径（已增强）
@@ -314,7 +316,7 @@
   const FROST_FREEZE = 1.3;        // 冰冻时长（已延长）
   const FROST_IMMUNE = 2.5;        // 冰冻后的免疫时长
   const FROST_SLOW = 0.5;          // 霜冻减速倍率（-50%，已增强）
-  const SILENCE_R = 180;           // 静默领域半径
+  const SILENCE_R = 200;           // 静默领域半径
   const SILENCE_TIME = 2.2;        // 沉默时长
   const SILENCE_SLOW = 0.55;       // 沉默减速倍率（-45%，已加强）
   const CAMO_TIME = 5.0;           // 迷彩隐身时长（v3.3 统一为 5 秒）
@@ -339,7 +341,7 @@
   const SWAP_SLOW_TIME = 3.0;      // 乾坤换位后对对方主控的减速持续
   const SWAP_SLOW_MUL = 0.55;      // 乾坤换位减速倍率（降低 45% 移速）
   const RAM_TIME = 0.65;           // 狂暴冲撞持续
-  const RAM_SPEED = 560;           // 狂暴冲撞速度
+  const RAM_SPEED = 504;           // 狂暴冲撞速度
   const RAM_R = 34;                // 冲撞命中半径
   const RAM_STUN = 0.95;           // 冲撞眩晕
   const RAM_KNOCK = 170;           // 冲撞击退速度
@@ -357,7 +359,7 @@
   const ORB_FIRST = 4.0;       // 开局后第一颗增益球出现的时间
   const ORB_MIN_GAP = 10.0;    // 刷新间隔下限（秒）
   const ORB_MAX_GAP = 20.0;    // 刷新间隔上限（秒）
-  const ORB_PICK_R = 28;       // 拾取半径（球员中心到球心）
+  const ORB_PICK_R = 75;       // 拾取半径（球员中心到球心）
   const ORB_PIX = 2;           // 像素风：每个像素块的世界尺寸
   const ORB_GRID = 14;         // 像素风：14×14 像素块（含 1 格深色描边）
   const BUFF_DUR = 5.0;        // 增益统一持续时间（秒）
@@ -769,7 +771,7 @@
       camoT: 0,                    // 迷彩隐身剩余时间
       powerBuffT: 0,               // 旧版重炮增益（保留字段，现重炮为直接踢出）
       cloneT: 0, cloneX: 0, cloneY: 0,      // 旧版单体分身残影（保留字段）
-      cloneGotBall: false,         // 幻影分身是否已首次接球（首次接球后解锁大力射门）
+      cloneGotBall: false,         // 幻影是否已接过主控传球（每次召唤只触发一次重炮）
       // —— 增益球（buff orb）状态 ——
       bSpeedT: 0, bPowerT: 0, bAccT: 0, bPassT: 0, bShieldT: 0, bFrenzyT: 0, bIronT: 0,
       charmT: 0,                   // 魅惑：方向控制颠倒
@@ -792,6 +794,8 @@
     owner: null, lastTeam: 0, lastTouch: null,
     isShot: false, shotFresh: false, speed2: 0, rot: 0,
     power: 0, powerT: 0, parryT: 0, fxAcc: 0,
+    mainPass: false,                       // 本次传球出脚时是否为主控，途中换人不影响判定
+    powerHitMask: 0,                       // 记录本脚重炮击晕过的球员
     powerStrike: false,                    // 蓄力重炮：只能被门将防守（不被场地球员 / 冰墙阻挡）
     passSafe: false,                       // 稳健传球增益：本次传球飞行途中不会被对手拦截
     homingT: 0, homingX: 0, homingY: 0,   // 旧版制导球字段（保留清零，当前不再使用）
@@ -2024,6 +2028,7 @@
     state.lastGoalOwn = false;
     ball.owner = null;
     ball.vx = 0; ball.vy = 0; ball.x = CX; ball.y = CY;
+    ball.mainPass = false;
     ball.isShot = false; ball.shotFresh = false; ball.lastTeam = team; ball.lastTouch = null;
     ball.speed2 = 0; ball.trailHead = 0; ball.trailLen = 0;
     ball.power = 0; ball.powerT = 0; ball.parryT = 0; ball.fxAcc = 0; ball.powerStrike = false; ball.passSafe = false;
@@ -2065,13 +2070,14 @@
 
   function takeBall(p, silent) {
     const safePass = ball.passSafe;
+    const volley = p.isClone && !p.cloneGotBall && ball.mainPass && isTeammatePassInFlight(p);
+    ball.mainPass = false;
     ball.owner = p;
     ball.vx = 0; ball.vy = 0; ball.isShot = false; ball.shotFresh = false; ball.speed2 = 0;
     ball.powerT = 0; ball.parryT = 0; ball.powerStrike = false; ball.passSafe = false;
     ball.lastTeam = p.team; ball.lastTouch = p;
     ball.trailLen = 0; ball.trailHead = 0;
     p.pickupCd = 0;
-    if (p.isClone) p.cloneGotBall = true;   // 幻影首次接球后解锁大力射门
     if (p.isClone) p.decideT = Math.min(p.decideT, 0.12);   // 幻影接球后更快做出传 / 射 / 带决定
     // 刚拿到球有 0.28 秒护球时间，避免中场「一碰就丢」的乒乓；稳健传球接球后护球更久
     p.shieldT = safePass ? 1.0 : 0.28;
@@ -2097,6 +2103,10 @@
         state.charging2 = false; state.charge2 = 0;
         if (!silent) p.flash = 0.4;
       }
+    }
+    if (volley) {
+      p.cloneGotBall = true;
+      if (p.silenceT <= 0) aiShoot(p, true);
     }
   }
 
@@ -2552,14 +2562,14 @@
         continue;
       }
       // 任何活跃球员（含 AI 与幻影）靠近即自动拾取，取最近的一个
-      let best = -1, bestD = ORB_PICK_R * ORB_PICK_R;
+      let best = -1, bestD = GM;
       for (let n = 0; n < TOTAL_PLAYERS; n++) {
         const p = players[n];
         if (!p.active) continue;
         if (p.stunT > 0 || p.downT > 0 || p.frozenT > 0) continue;
         const dx = p.x - o.x, dy = p.y - o.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 < bestD) { bestD = d2; best = n; }
+        if (d2 <= ORB_PICK_R * ORB_PICK_R && d2 < bestD) { bestD = d2; best = n; }
       }
       if (best >= 0) {
         grantBuff(players[best], o.type);
@@ -2629,7 +2639,6 @@
       q.aiT = 0; q.markIdx = -1; q.kickT = 0; q.powerT = 0; q.downT = 0;
       q.diveState = 0; q.diveT = 0; q.dashT = 0; q.slideT = 0; q.slideHit = false; q.stunT = 0;
       resetPlayerStatus(q);
-      q.cloneGotBall = false;   // 新幻影需先完成首次接球，才能使用大力射门
       spawnRing(q.x, q.y, 8, 48, 0.30, c === 0 ? '#67e8f9' : '#a78bfa', 4);
       for (let i = 0; i < 8; i++) {
         const a = vrng() * TAU, s = 40 + vrng() * 100;
@@ -2921,6 +2930,7 @@
       ball.x += wnx * pen; ball.y += wny * pen;
       const vn = ball.vx * wnx + ball.vy * wny;
       if (vn < 0) {
+        ball.mainPass = false;
         const wasShot = ball.isShot;
         ball.vx -= (1 + WALL_BOUNCE_E) * vn * wnx;
         ball.vy -= (1 + WALL_BOUNCE_E) * vn * wny;
@@ -3548,6 +3558,8 @@
     ball.vy = (nx * sin + ny * cos) * sp;
     ball.lastTeam = p.team; ball.lastTouch = p; ball.isShot = true; ball.shotFresh = true;
     ball.power = ch; ball.powerT = powerShot ? 0.85 : 0; ball.parryT = 0; ball.fxAcc = 0;
+    ball.mainPass = false;
+    ball.powerHitMask = 0;
     ball.powerStrike = heavy;
     ball.homingT = 0;
     ball.trailHead = 0; ball.trailLen = 0;
@@ -3582,6 +3594,7 @@
     ball.vy = (nx * sin + ny * cos) * sp;
     ball.lastTeam = p.team; ball.lastTouch = p; ball.isShot = false; ball.shotFresh = false;
     ball.powerT = 0; ball.parryT = 0; ball.homingT = 0; ball.powerStrike = false; ball.trailLen = 0; ball.trailHead = 0;
+    ball.mainPass = isMainPlayer(p);
     ball.passSafe = p.bPassT > 0;   // 稳健传球：飞行途中对手无法拦截
     p.pickupCd = 0.30; p.flash = 0.2; p.kickT = 0.18;
     p.dashT = 0;
@@ -3831,7 +3844,7 @@
   function aiFieldSpeed(p) {
     const roleMul = p.role === 'FW' ? 1.03 : p.role === 'MF' ? 1.0 : 0.96;
     const slow = speedMulOf(p);
-    const cloneMul = p.isClone ? CLONE_SPEED_MUL : 1;   // 幻影分身：移动速度略微提高
+    const cloneMul = p.isClone ? CLONE_SPEED_MUL : 1;   // 幻影分身：移动速度提高
     if (state.mode === 'versus' || state.mode === 'penalty') return MATE_SPEED * roleMul * slow * cloneMul;
     if (p.team === 0) return MATE_SPEED * roleMul * (1 + 0.03 * state.upgrades[0]) * slow * cloneMul;
     return HUMAN_SPEED * 0.975 * roleMul * state.cfg.aiSpeed * slow * cloneMul;
@@ -3844,9 +3857,7 @@
   }
 
   // 选择离球最近、且适合当前区域的 AI 球员去抢球（真人操控的球员由真人自己决定）
-  function chaserOf(team) {
-    // 迷彩隐身：对方持球者隐身时，AI 不追抢（真人对手仍可自己操控追抢）
-    if (ball.owner && ball.owner.camoT > 0 && ball.owner.team !== team) return -1;
+  function chaserOf(team, camouflagedOpponent) {
     const humanIdx = team === 0 ? state.controlIdx : (state.mode === 'versus' ? state.controlIdx2 : -1);
     const ownX = ownGoalX(team), dir = attackDir(team);
     const ballDepth = (ball.x - ownX) * dir;
@@ -3854,7 +3865,7 @@
     for (let k = 0; k < TOTAL_PLAYERS; k++) {
       const q = players[k];
       if (!q.active || q.team !== team || q.isGK) continue;
-      if (q.i === humanIdx) continue;
+      if (q.i === humanIdx || (camouflagedOpponent && !isMainPlayer(q))) continue;
       if (q.stunT > 0 || q.downT > 0 || q.slideT > 0 || q.frozenT > 0) continue;   // 眩晕 / 倒地 / 冰冻的队友不参与抢球
       let sc = Math.sqrt((ball.x - q.x) * (ball.x - q.x) + (ball.y - q.y) * (ball.y - q.y));
       if (q.role === 'DF') sc += ballDepth < 300 ? -70 : 85;
@@ -4053,7 +4064,7 @@
     return best;
   }
 
-  function aiShoot(p) {
+  function aiShoot(p, volley) {
     const cfg = state.cfg;
     const gk = players[(1 - p.team) * TEAM_N + 4];
     const gx = attackGoalX(p.team);
@@ -4066,8 +4077,8 @@
     const charge = clamp(0.46 + dGoal / 580, 0.46, 1);
     const err = (0.12 - 0.018 * Math.max(0, state.round)) * cfg.shotErrMul;
     if (p.isClone) {
-      // 幻影分身：首次接球前只能普通射门，首次接球后解锁大力射门（满蓄力重炮）
-      if (p.cloneGotBall) { shootBall(p, 1, targetY, err * 0.4, true); return; }
+      // 只有首次接到主控传球的那一脚是重炮，抢断或捡球后仍按普通 AI 决策。
+      if (volley) { shootBall(p, 1, targetY, err * 0.4, true); return; }
       shootBall(p, charge * 0.75, targetY, err * 1.2);
       return;
     }
@@ -4398,7 +4409,7 @@
     if (state.aiFoulCd > 0) state.aiFoulCd = Math.max(0, state.aiFoulCd - dt);
     const q = ball.owner;
     // 玩家处于迷彩隐身 / 金身护体时，AI 不安排禁区放铲
-    if (!q || q.team !== 0 || q.isGK || q.camoT > 0 || q.goldT > 0 || !inAttackingBox(q)) {
+    if (!q || q.team !== 0 || q.isGK || teamCamoActive(0) || q.goldT > 0 || !inAttackingBox(q)) {
       if (state.aiFoulPlan !== -1) state.aiFoulPlan = -1;   // 球离开禁区：本次进攻的放铲计划作废
       return;
     }
@@ -4441,8 +4452,9 @@
     if (state.mode === 'solo') aiBoxFoulCheck(dt);
     assignMarks(0);
     assignMarks(1);
-    const chaser0 = chaserOf(0);
-    const chaser1 = chaserOf(1);
+    const camo0 = teamCamoActive(0), camo1 = teamCamoActive(1);
+    const chaser0 = chaserOf(0, camo1);
+    const chaser1 = chaserOf(1, camo0);
     const human1 = state.mode === 'versus' ? state.controlIdx2 : -1;
     const gkH = gkHolder();
     // 蓝红双方 AI 每帧交替先后更新（tick 奇偶），避免蓝方总是先动半步；幻影分身与普通 AI 球员共用同一套 AI
@@ -4476,6 +4488,11 @@
         continue;
       }
       if (isHuman) continue;
+      // 迷彩在传球后仍有效。防守阵型和幻影接应也会主动追球，因此在这些分支之前回守。
+      if ((p.team === 0 ? camo1 : camo0) && !isMainPlayer(p) && (!ball.owner || ball.owner.team !== p.team)) {
+        steerTo(p, p.homeX, p.homeY, aiFieldSpeed(p), dt);
+        continue;
+      }
       // 幻影分身对队友传球响应更灵敏：队友传球在飞行途中时主动脱离阵型去接应
       if (p.isClone && isTeammatePassInFlight(p) && !frozenByStop(p)) { chaseBall(p, dt); continue; }
       if (ball.owner === p) { aiCarrier(p, dt); continue; }
@@ -4502,6 +4519,7 @@
     if (owner.bShieldT > 0) return;              // 护球大师增益：持球时免疫普通抢断（滑铲仍可断）
     // 加速冲刺中的持球者：普通贴身抢断无效，只有滑铲抢断（updateSkills → slideHitPlayer）能断下
     if (owner.dashT > 0) return;
+    const camo = teamCamoActive(owner.team);
     const rev = (state.tick & 1) === 1;
     let best = -1, bestD = GM;
     for (let n = 0; n < TOTAL_PLAYERS; n++) {
@@ -4514,9 +4532,10 @@
       // 护球时间只挡 AI 的抢断；真人操控的球员贴身就能直接断球，手感不受影响
       const humanTackler = i === state.controlIdx || (state.mode === 'versus' && i === state.controlIdx2);
       if (owner.shieldT > 0 && !humanTackler) continue;
-      if (owner.camoT > 0 && !humanTackler) continue;   // 迷彩隐身：AI 不抢，真人对手仍可预判抢断
+      if (camo && !isMainPlayer(p)) continue;   // 迷彩期间只有主控可主动抢断
       const dx = ball.x - p.x, dy = ball.y - p.y;
-      const rr = p.team === 0 && state.mode === 'solo' ? STEAL_R + 4 * state.upgrades[4] : STEAL_R;
+      const rr = STEAL_R + (p.isClone ? CLONE_STEAL_BONUS : 0) +
+        (p.team === 0 && state.mode === 'solo' ? 4 * state.upgrades[4] : 0);
       const d2 = dx * dx + dy * dy;
       if (d2 < rr * rr && d2 < bestD) { bestD = d2; best = i; }
     }
@@ -4526,6 +4545,27 @@
     stealer.tackleCd = 0.55; stealer.camoT = 0;
     spawnKick(ball.x, ball.y, 4);
     takeBall(stealer, false);
+  }
+
+  // 用这一帧球心扫过的线段判断命中，避免高速重炮从两次采样之间穿过球员。
+  function stunAlongShot(x, y) {
+    const dx = ball.x - x, dy = ball.y - y;
+    const length2 = dx * dx + dy * dy || 1;
+    const radius = PLAYER_R + BALL_R;
+    for (let i = 0; i < TOTAL_PLAYERS; i++) {
+      const p = players[i];
+      if (!p.active || p.isGK || p.team === ball.lastTeam || p.goldT > 0 || (ball.powerHitMask & (1 << i))) continue;
+      const px = p.x - x, py = p.y - y;
+      const t = clamp((px * dx + py * dy) / length2, 0, 1);
+      const rx = px - dx * t, ry = py - dy * t;
+      if (rx * rx + ry * ry > radius * radius) continue;
+      ball.powerHitMask |= 1 << i;
+      p.stunT = Math.max(p.stunT, stunDur(p, POWER_STUN));
+      p.dashT = 0; p.ramT = 0;
+      if (p.slideT > 0) { p.slideT = 0; p.slideHit = true; }
+      p.flash = 0.3;
+      spawnRing(p.x, p.y, 8, 42, 0.25, '#fdba74', 3);
+    }
   }
 
   function stepBall(dt) {
@@ -4544,6 +4584,7 @@
     }
 
     // 自由球
+    const prevX = ball.x, prevY = ball.y;
     ball.x += ball.vx * dt;
     ball.y += ball.vy * dt;
     const damp = Math.exp(-BALL_FRICTION * dt);
@@ -4577,6 +4618,7 @@
       }
     }
 
+    if (ball.powerStrike) stunAlongShot(prevX, prevY);
     // 冰墙阻挡：在门将扑救判定之前处理，被挡下的射门不再触发扑救
     collideBallWalls();
 
@@ -4586,6 +4628,10 @@
       if (checkGkSave(players[9])) { if (ball.owner !== null) return; }
     }
 
+    // 边线反弹之后按自由球处理，不再触发幻影接传球的重炮。
+    if (ball.x < FIELD.x + BALL_R || ball.x > FR - BALL_R || ball.y < FIELD.y + BALL_R || ball.y > FB - BALL_R) {
+      ball.mainPass = false;
+    }
     // 上下边线反弹
     if (ball.y < FIELD.y + BALL_R) { ball.y = FIELD.y + BALL_R; ball.vy = Math.abs(ball.vy) * WALL_BOUNCE; }
     else if (ball.y > FB - BALL_R) { ball.y = FB - BALL_R; ball.vy = -Math.abs(ball.vy) * WALL_BOUNCE; }
@@ -8826,6 +8872,7 @@
   // 调试 / 自动化测试用的最小钩子（不影响正常游玩）
   window.__debug = {
     setBall: function (x, y) {
+      ball.mainPass = false;
       ball.owner = null; ball.vx = 0; ball.vy = 0; ball.isShot = false; ball.shotFresh = false; ball.passSafe = false;
       ball.x = x; ball.y = y; ball.speed2 = 0; ball.powerT = 0; ball.parryT = 0; ball.trailLen = 0;
     },
@@ -8962,6 +9009,7 @@
     padKeyHint: function (g, a) { return keyHintLabel(g || 'solo', a || 'shoot'); },
     forceGoal: function (team, own) { if (state.phase === 'play' && state.screen === 'playing') scoreGoal(team === 1 ? 1 : 0, !!own); },
     kickBall: function (vx, vy) {
+      ball.mainPass = false;
       ball.owner = null; ball.vx = vx; ball.vy = vy; ball.speed2 = vx * vx + vy * vy;
       ball.isShot = false; ball.shotFresh = false; ball.powerT = 0; ball.parryT = 0; ball.passSafe = false;
     },
