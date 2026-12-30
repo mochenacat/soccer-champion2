@@ -4228,9 +4228,19 @@
     return true;
   }
 
-  // 射门碰到门将：约 18% 直接抱住，其余扑出（随机偏折，可能弹回场内）
-  // px / py 可选：用指定球位做接触判定（点球高速射门每帧飞约 18 像素，会沿本帧位移补测中间点，避免「穿过」门将）
-  function checkGkSave(gk, px, py) {
+  // 球心线段与扑救圆首次接触的比例，未命中为 Infinity。零位移沿用原来的点判定。
+  function contactTime(x, y, dx, dy, radius) {
+    const c = x * x + y * y - radius * radius;
+    if (c < 0) return 0;
+    const a = dx * dx + dy * dy;
+    const b = x * dx + y * dy;
+    if (a === 0 || b >= 0) return Infinity;
+    const discriminant = b * b - a * c;
+    return discriminant > 0 ? (-b - Math.sqrt(discriminant)) / a : Infinity;
+  }
+
+  // 普通射门检查当前球位，点球可传入采样点，重炮传入本帧起点。
+  function checkGkSave(gk, px = ball.x, py = ball.y) {
     const penalty = state.mode === 'penalty';
     // 倒地后摇（diveState=2）在常规比赛里就是被晃倒了、不能再扑；点球大战里门将常要提前起跳，
     // 落地后仍按躺倒的身位挡球，否则「猜对方向但起跳早了一点」反而必丢，对玩家太苛刻
@@ -4239,34 +4249,36 @@
     const ownX = ownGoalX(gk.team), inward = attackDir(gk.team);
     if (ball.vx * inward > -40) return false;
     if (Math.abs(ball.x - ownX) > 700) return false;
-    const cx = px === undefined ? ball.x : px, cy = py === undefined ? ball.y : py;
-    let hit = false;
+    const swept = ball.powerStrike && !penalty;
+    const dx = swept ? ball.x - px : 0, dy = swept ? ball.y - py : 0;
+    let hitAt;
     if (gk.diveState === 1) {
       const t = clamp(gk.diveT / gk.diveDur, 0, 1);
       const e = 1 - Math.pow(1 - t, 3);
       const handX = gk.diveStartX + (gk.diveEndX - gk.diveStartX) * e;
       const handY = gk.diveStartY + (gk.diveEndY - gk.diveStartY) * e;
-      const diveR = penalty ? GK_PEN_R : GK_DIVE_R;
-      if ((cx - handX) * (cx - handX) + (cy - handY) * (cy - handY) < diveR * diveR) hit = true;
-      if (!hit) {
-        const e2 = 1 - Math.pow(1 - Math.min(1, t * 0.85), 3);
-        const bx = gk.diveStartX + (gk.diveEndX - gk.diveStartX) * e2;
-        const by = gk.diveStartY + (gk.diveEndY - gk.diveStartY) * e2;
-        if ((cx - bx) * (cx - bx) + (cy - by) * (cy - by) < GK_BODY_R * GK_BODY_R) hit = true;
-      }
+      const e2 = 1 - Math.pow(1 - Math.min(1, t * 0.85), 3);
+      const bx = gk.diveStartX + (gk.diveEndX - gk.diveStartX) * e2;
+      const by = gk.diveStartY + (gk.diveEndY - gk.diveStartY) * e2;
+      hitAt = Math.min(
+        contactTime(px - handX, py - handY, dx, dy, penalty ? GK_PEN_R : GK_DIVE_R),
+        contactTime(px - bx, py - by, dx, dy, GK_BODY_R)
+      );
     } else if (penalty && gk.diveState === 2) {
-      const dx = cx - gk.x, dy = cy - gk.y;
-      if (dx * dx + dy * dy < GK_PEN_DOWN_R * GK_PEN_DOWN_R) hit = true;
+      hitAt = contactTime(px - gk.x, py - gk.y, dx, dy, GK_PEN_DOWN_R);
     } else {
-      const standR = penalty ? GK_PEN_STAND_R : GK_STAND_R;
-      const dx = cx - gk.x, dy = cy - (gk.y - 4);
-      if (dx * dx + dy * dy < standR * standR) hit = true;
-      if (!hit) {
-        const dy2 = cy - (gk.y + 10);
-        if (dx * dx + dy2 * dy2 < GK_BODY_R * GK_BODY_R) hit = true;
-      }
+      hitAt = Math.min(
+        contactTime(px - gk.x, py - (gk.y - 4), dx, dy, penalty ? GK_PEN_STAND_R : GK_STAND_R),
+        contactTime(px - gk.x, py - (gk.y + 10), dx, dy, GK_BODY_R)
+      );
     }
-    if (!hit) return false;
+    if (hitAt > 1) return false;
+    if (swept) {
+      // 先把球退到扑救接触点，只结算截断之前的眩晕，再变更球权和出球方向。
+      ball.x = px + dx * hitAt;
+      ball.y = py + dy * hitAt;
+      stunAlongShot(px, py);
+    }
 
     const speed = Math.sqrt(ball.speed2);
     // 点球：扑救结果完全由球速决定，不再掷骰子。
@@ -4622,14 +4634,15 @@
       }
     }
 
-    if (ball.powerStrike) stunAlongShot(prevX, prevY);
     // 冰墙阻挡：在门将扑救判定之前处理，被挡下的射门不再触发扑救
     collideBallWalls();
 
     // 门将扑救判定（射门才触发；抱住直接结束本步，扑出则球被偏折）
     if (ball.owner === null && ball.isShot) {
-      if (checkGkSave(players[4])) { if (ball.owner !== null) return; }
-      if (checkGkSave(players[9])) { if (ball.owner !== null) return; }
+      const x = ball.powerStrike ? prevX : ball.x, y = ball.powerStrike ? prevY : ball.y;
+      const saved = checkGkSave(players[4], x, y) || checkGkSave(players[9], x, y);
+      if (ball.owner !== null) return;
+      if (!saved && ball.powerStrike) stunAlongShot(prevX, prevY);
     }
 
     // 传球衰减成散球或发生边线反弹后，速度再次提高也不算接到主控的传球。

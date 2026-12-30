@@ -701,6 +701,47 @@ async function setupTarget(i, x, y, stunned) {
   ok(s.players[1].stunT === 0 && s.players[6].stunT === 0 && s.players[8].stunT === 0,
     '重炮不会击晕队友、金身敌人或弹道外球员', [s.players[1].stunT, s.players[6].stunT, s.players[8].stunT]);
 
+  // 一帧推进约 20 像素。球心从 x=624 出发，连续两帧均覆盖同一个静止目标。
+  await startSolo('power');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.place(5, 655, 450); d.setStatus(5, 'frozenT', 1);
+    d.forceShot(0, 450, 1, true);
+  })()`);
+  await adv(17);
+  const firstHit = await snap();
+  await adv(17);
+  const stillCovered = await snap();
+  ok(firstHit.players[5].stunT > 0.55 && firstHit.ball.x < 655 && stillCovered.ball.x > 655 &&
+    Math.abs(firstHit.ball.x - 655) < 25 && Math.abs(stillCovered.ball.x - 655) < 25 &&
+    stillCovered.players[5].stunT < firstHit.players[5].stunT,
+    '同一脚重炮连续两帧覆盖同一球员，眩晕倒计时继续减少', {
+      x: [firstHit.ball.x, stillCovered.ball.x], stun: [firstHit.players[5].stunT, stillCovered.players[5].stunT]
+    });
+  await ev('window.__debug.forceShot(0, 450, 1, true)');
+  await adv(17);
+  s = await snap();
+  ok(s.stats.powerShots === 2 && s.players[5].stunT === firstHit.players[5].stunT,
+    '下一脚重炮可以再次击晕同一球员', { shots: s.stats.powerShots, stun: s.players[5].stunT });
+
+  // 球心横穿 y=450，单帧从 x=1424 到约 1444。站立门将的判定中心是 (1466,450)，
+  // 半径 30，首次扑救接触在 x=1436。两名球员与球路相距 24，球员与足球半径之和
+  // 为 25，横向差 7 才命中，故两处首次接触分别在 x=1427 和 x=1440。
+  await startSolo('power');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl(0, 1400, 450); d.place(9, 1466, 454);
+    d.place(5, 1434, 426); d.setStatus(5, 'frozenT', 1);
+    d.place(6, 1447, 474); d.setStatus(6, 'frozenT', 1);
+    d.forceShot(0, 450, 1, true);
+  })()`);
+  await adv(17);
+  s = await snap();
+  ok(s.stats.saves === 1 && s.players[9].diveState === 0 && s.players[5].stunT > 0.55 && s.players[6].stunT === 0,
+    '门将在同一帧扑住或挡出重炮，只有扑救接触点之前的球员被击晕', {
+      saves: s.stats.saves, ball: s.ball, before: s.players[5].stunT, after: s.players[6].stunT
+    });
+
   // 大力射门击碎冰墙：双人对战里 P2 在自家门前放冰墙，P1 重炮直接击碎并破门（门将移开）
   await startVersus('power', 'wall');
   await ev(`(function(){
