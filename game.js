@@ -1396,7 +1396,8 @@
   const PAD_RT = 1 << 7, PAD_START = 1 << 9;
   function readPad(si, gp) {
     const cfg = padSys.cfg, o = padOut[si] || {};
-    const reconnect = !padSys.st[gp.index] && state.screen === 'playing' && typeof cfg[padRole(si)] === 'object';
+    const playing = state.screen === 'playing';
+    const firstRead = !padSys.st[gp.index];
     const st = padSys.st[gp.index] || (padSys.st[gp.index] = {
       held: 0, blocked: 0, navDir: '', waitCenter: false, x: 0, y: 0,
     });
@@ -1428,7 +1429,8 @@
     for (const i of [0, 1, 2, 3, 7, 9]) if (padBtn(gp, i)) held |= 1 << i;
     const prev = st.held;
     st.held = held;
-    if (padSys.rearm || reconnect) blockHeldButtons(st);
+    // 比赛中接入手柄时，首帧已按住的动作键须先松开。摇杆和十字键立即生效。
+    if (padSys.rearm || (playing && firstRead)) blockHeldButtons(st);
     st.blocked &= held;
     const active = held & ~st.blocked;
     st.pressed = active & ~prev;
@@ -1436,7 +1438,6 @@
     o.shoot = !!(active & ((cfg.layout === 'b' ? PAD_B : PAD_X) | PAD_RT));
     o.skill = !!(active & (cfg.layout === 'b' ? PAD_X : PAD_B));
     o.special = !!(active & PAD_Y);
-    const playing = state.screen === 'playing';
     const single = !twoPlayerInput() && (playing || state.screen === 'pause');
     if (single && si !== padSlot('solo')) {
       st.pressed = 0;

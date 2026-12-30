@@ -66,6 +66,10 @@ async function setPads(pads) {
     return arr.length;
   })()`);
 }
+async function checkPads(pads, ms = 32) {
+  await setPads(pads); await adv(ms);
+  return snap();
+}
 async function connectEvent() { await ev('window.dispatchEvent(new Event("gamepadconnected")); 1'); }
 async function disconnectEvent() { await ev('window.dispatchEvent(new Event("gamepaddisconnected")); 1'); }
 const PAD0 = 'Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)';
@@ -484,8 +488,27 @@ async function startSolo(skillId, x, y) {
   await setPads([{ index: 3, id: PAD0 }]); await adv(80);
   s = await snap();
   ok(!s.charging2 && !s.ball.isShot && s.ball.owner === 5, '断开蓄力手柄只取消蓄力，球不离脚', s.ball);
-  await setPads([{ index: 0, id: PAD1 }, { index: 3, id: PAD0 }]); await adv(32);
-  ok((await snap()).pad.slots.join() === '3,0', '更小的 index 后接入时不占用已有槽位');
+  const autoP1 = { index: 3, id: PAD0 }, autoP2 = { index: 0, id: PAD1 };
+  s = await checkPads([autoP2, autoP1]);
+  ok(s.pad.slots.join() === '3,0', '更小的 index 后接入时不占用已有槽位');
+
+  // 暂停会清空蓄力，分两次重连才能分别检出射门和 Start 的误触。
+  await ev('window.__debug.giveTo(0)');
+  const beforeReconnect = await checkPads([autoP2]);
+  s = await checkPads([autoP2, { ...autoP1, axes: [1, 0], buttons: [2] }], 120);
+  ok(s.pad.slots.join() === '3,0' && !s.charging && s.ball.owner === 0, '自动分配的 P1 按住 X 重连不会蓄力');
+  ok(s.players[0].x > beforeReconnect.players[0].x + 10, '屏蔽重连时按住的动作键不影响摇杆移动');
+  s = await checkPads([autoP2, autoP1]);
+  ok(s.ball.owner === 0 && !s.ball.isShot, '重连后首次松开 X 不会误射');
+  s = await checkPads([autoP2, { ...autoP1, buttons: [2] }], 120);
+  ok(s.charging && s.charge > 0, '重连后松开再按 X 能正常蓄力');
+  await checkPads([autoP2]);
+  s = await checkPads([autoP2, { ...autoP1, buttons: [9] }], 120);
+  ok(s.screen === 'playing' && !s.charging, '自动分配的 P1 按住 Start 重连不会暂停');
+  await checkPads([autoP2, autoP1]);
+  s = await checkPads([autoP2, { ...autoP1, buttons: [9] }]);
+  ok(s.screen === 'pause', '重连后松开再按 Start 能正常暂停');
+  await ev('document.getElementById("btn-resume").click()');
   await setPads([]); await adv(32);
   await onePad(); await adv(32);
   await ev('window.__debug.padSetConfig({ player: "p2" }); window.__rumbleCalls = []');
@@ -915,10 +938,6 @@ async function startSolo(skillId, x, y) {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
     await adv(32);
-    return snap();
-  }
-  async function checkPads(pads, ms = 32) {
-    await setPads(pads); await adv(ms);
     return snap();
   }
   const audio = { index: 0, id: 'USB Audio Controller (STANDARD GAMEPAD Vendor: 1234 Product: 5678)', buttons: [0, 9] };
