@@ -999,36 +999,46 @@
     return false;
   }
 
-  function refreshKeys() {
-    const p0 = padOut[0], p1 = padOut[1];
-    // 手柄与键盘并行：任一来源按下都算（互不清除），并记录方向输入的模拟量用于摇杆速度缩放
-    const soloKb = anyDown(BINDS.solo.up) || anyDown(BINDS.solo.down) || anyDown(BINDS.solo.left) || anyDown(BINDS.solo.right);
-    keys.up = anyDown(BINDS.solo.up) || p0.up; keys.down = anyDown(BINDS.solo.down) || p0.down;
-    keys.left = anyDown(BINDS.solo.left) || p0.left; keys.right = anyDown(BINDS.solo.right) || p0.right;
-    keys.pass = anyDown(BINDS.solo.pass) || p0.pass; keys.shoot = anyDown(BINDS.solo.shoot) || p0.shoot;
-    keys.skill = anyDown(BINDS.solo.skill) || p0.skill; keys.special = anyDown(BINDS.solo.special) || p0.special;
-    keys.mag = soloKb ? 1 : (p0.anyDir ? p0.mag : 1);
-    const p1Kb = anyDown(BINDS.p1.up) || anyDown(BINDS.p1.down) || anyDown(BINDS.p1.left) || anyDown(BINDS.p1.right);
-    k1.up = anyDown(BINDS.p1.up) || p0.up; k1.down = anyDown(BINDS.p1.down) || p0.down;
-    k1.left = anyDown(BINDS.p1.left) || p0.left; k1.right = anyDown(BINDS.p1.right) || p0.right;
-    k1.pass = anyDown(BINDS.p1.pass) || p0.pass; k1.shoot = anyDown(BINDS.p1.shoot) || p0.shoot;
-    k1.skill = anyDown(BINDS.p1.skill) || p0.skill; k1.special = anyDown(BINDS.p1.special) || p0.special;
-    k1.mag = p1Kb ? 1 : (p0.anyDir ? p0.mag : 1);
-    const p2Kb = anyDown(BINDS.p2.up) || anyDown(BINDS.p2.down) || anyDown(BINDS.p2.left) || anyDown(BINDS.p2.right);
-    k2.up = anyDown(BINDS.p2.up) || p1.up; k2.down = anyDown(BINDS.p2.down) || p1.down;
-    k2.left = anyDown(BINDS.p2.left) || p1.left; k2.right = anyDown(BINDS.p2.right) || p1.right;
-    k2.pass = anyDown(BINDS.p2.pass) || p1.pass; k2.shoot = anyDown(BINDS.p2.shoot) || p1.shoot;
-    k2.skill = anyDown(BINDS.p2.skill) || p1.skill; k2.special = anyDown(BINDS.p2.special) || p1.special;
-    k2.mag = p2Kb ? 1 : (p1.anyDir ? p1.mag : 1);
+  function twoPlayerInput() {
+    return state.mode === 'versus' || (state.mode === 'penalty' && state.penKind === 'duel' && !state.penSoloHuman);
   }
+
+  // 两个槽位沿用旧版的自动优先顺序，手动指定的设备按玩家独立保存。
+  function padSlot(group) {
+    if (group === 'solo') return padSys.soloSlot;
+    const first = autoPads() ? padSys.cfg.player : 'p1';
+    return group === first ? 0 : 1;
+  }
+  function padRole(slot) { return slot === padSlot('p1') ? 'p1' : 'p2'; }
+  function autoPads() { return padSys.cfg.p1 === 'auto' && padSys.cfg.p2 === 'auto'; }
+
+  function mergeInput(k, group) {
+    const kb = BINDS[group], pad = padOut[padSlot(group)];
+    const up = anyDown(kb.up), down = anyDown(kb.down), left = anyDown(kb.left), right = anyDown(kb.right);
+    const digital = up || down || left || right;
+    k.up = digital ? up : pad.up; k.down = digital ? down : pad.down;
+    k.left = digital ? left : pad.left; k.right = digital ? right : pad.right;
+    k.stick = digital ? null : pad.stick;
+    k.mag = k.stick ? pad.mag : 1;
+    k.pass = anyDown(kb.pass) || pad.pass; k.shoot = anyDown(kb.shoot) || pad.shoot;
+    k.skill = anyDown(kb.skill) || pad.skill; k.special = anyDown(kb.special) || pad.special;
+  }
+
+  function refreshKeys() {
+    mergeInput(keys, 'solo');
+    mergeInput(k1, 'p1');
+    mergeInput(k2, 'p2');
+  }
+
+  function inputX(k) { return k.stick ? k.stick.x : Number(!!k.right) - Number(!!k.left); }
+  function inputY(k) { return k.stick ? k.stick.y : Number(!!k.down) - Number(!!k.up); }
 
   function clearInput() {
     for (const k in down) down[k] = false;
     for (let pk = 0; pk < 2; pk++) {
-      const po = padOut[pk];
-      po.up = false; po.down = false; po.left = false; po.right = false;
-      po.pass = false; po.shoot = false; po.skill = false; po.special = false;
-      po.mag = 1; po.anyDir = false;
+      resetPadOutput(pk);
+      // 暂停、切换面板、下一脚点球时，按住的动作键必须先松开才能再次触发。
+      blockHeldButtons(padSys.st[padSys.slots[pk]]);
     }
     refreshKeys();
     edge.passPrev = false; edge.shootTap = false;
@@ -1045,39 +1055,62 @@
   // 三·B、手柄（Gamepad API）
   //   默认标准映射（W3C standard）：左摇杆 / 十字键 移动 · A 传/切（守门也可扑救）·
   //   X 射门（按住蓄力，松开射出；可切换为 B 射门）· B 疾跑/滑铲（与射门互换）· Y 独特技能 ·
-  //   Start 暂停 / 面板确认 · B 面板返回。双人模式第二只手柄控制 P2。
+  //   Start 暂停 / 面板确认 · B 面板返回。双人模式可交换手柄分工。
   //   死区 / 灵敏度 / 布局 / 震动可在「按键设置 · 手柄」调整并存入 localStorage；
-  //   手柄与键盘、鼠标完全并行（refreshKeys 取或合并），任一设备都不阻塞另一设备。
+  //   动作键并行合并，方向优先使用键盘、十字键，再使用摇杆。
   // ======================================================================
   const PAD_STORE = 'lvq2_gamepad_v1';
-  const PAD_DEFAULT_CFG = { deadzone: 0.28, curve: 1.25, layout: 'x', rumble: true };
+  const PAD_DEFAULT_CFG = { deadzone: 0.28, curve: 1.25, layout: 'x', player: 'p1', p1: 'auto', p2: 'auto', rumble: true };
   const PAD_DEAD_OPTIONS = [0.18, 0.28, 0.4];
   const PAD_CURVE_OPTIONS = [1.6, 1.25, 1.0];
-  const PAD_LABELS_X = { pass: 'A', shoot: 'X', skill: 'B', special: 'Y', pause: 'Start', back: 'B', confirm: 'A' };
-  const PAD_LABELS_B = { pass: 'A', shoot: 'B', skill: 'X', special: 'Y', pause: 'Start', back: 'B', confirm: 'A' };
+  function makePadLabels(a, b, x, y, start, rt) {
+    return {
+      x: { pass: a, shoot: x, skill: b, special: y, pause: start, back: b, confirm: a, trigger: rt },
+      b: { pass: a, shoot: b, skill: x, special: y, pause: start, back: b, confirm: a, trigger: rt },
+    };
+  }
+  const PAD_LABELS = makePadLabels('A', 'B', 'X', 'Y', 'Start', 'RT');
+  const PS_LABELS = makePadLabels('×', '○', '□', '△', 'Options', 'R2');
   const padSys = {
-    cfg: { deadzone: PAD_DEFAULT_CFG.deadzone, curve: PAD_DEFAULT_CFG.curve, layout: PAD_DEFAULT_CFG.layout, rumble: PAD_DEFAULT_CFG.rumble },
-    slots: [null, null],        // 槽位 0 = 单人 / 双人 P1；槽位 1 = 双人 P2（按连接顺序分配）
-    connected: [],              // [{ index, id }]
+    cfg: Object.assign({}, PAD_DEFAULT_CFG),
+    slots: [null, null],        // 手动分配优先，双人比赛中途拔出一只不改变另一只的分工
+    devices: [],                // 含需手动确认的非标准设备
+    connected: [],              // 已识别或手动选用的手柄
     sig: '',
-    dirty: false,
+    detached: new Set(),
+    blurred: false, rearm: false, unavailable: false,
     mode: 'keyboard',           // 最近使用的输入设备（控制 DOM 按键提示切换）
+    menuSlot: 0,
+    soloSlot: 0,
+    editing: null,              // 用手柄取消自身分配后，仍可操作当前设置页
     slotUse: ['keyboard', 'keyboard'], // 每个槽位最近一次输入来自键盘还是手柄（控制 HUD 提示切换）
     gps: {},                    // 本次轮询到的原始手柄对象（按 index）
     st: {},                     // 每个手柄的上一帧状态（边沿检测）
     nav: { focus: null, screen: '', dir: '', hold: 0 },
   };
   // 两个槽位的合并输出：refreshKeys 会把它们并进 keys / k1 / k2
-  const padOut = [
-    { up: false, down: false, left: false, right: false, pass: false, shoot: false, skill: false, special: false, mag: 1, anyDir: false },
-    { up: false, down: false, left: false, right: false, pass: false, shoot: false, skill: false, special: false, mag: 1, anyDir: false },
-  ];
+  const padOut = [{}, {}];
+  function resetPadOutput(slot) {
+    const o = padOut[slot];
+    o.up = o.down = o.left = o.right = false;
+    o.pass = o.shoot = o.skill = o.special = false;
+    o.stick = null; o.mag = 1;
+  }
 
-  function padLabels() { return padSys.cfg.layout === 'b' ? PAD_LABELS_B : PAD_LABELS_X; }
+  function padLabelSet(slot) {
+    const gp = padSys.gps[padSys.slots[slot]];
+    return gp && /DualShock|DualSense|PlayStation|\b054c\b/i.test(gp.id) ? PS_LABELS : PAD_LABELS;
+  }
+  function padLabels(slot = padSys.menuSlot) { return padLabelSet(slot)[padSys.cfg.layout]; }
   function padShortName(id) {
     let s = String(id || '手柄');
     s = s.replace(/\(STANDARD GAMEPAD.*$/i, '').replace(/\(Vendor:.*$/i, '').trim();
     return s.slice(0, 28) || '手柄';
+  }
+  function padChoice(value) {
+    if (value === 'none' || value === 'auto') return value;
+    if (!value || typeof value.id !== 'string' || !Number.isInteger(value.index) || value.index < 0) return 'auto';
+    return { id: value.id, index: value.index, duplicate: value.duplicate === true };
   }
   function loadPadCfg() {
     try {
@@ -1088,6 +1121,9 @@
       if (PAD_DEAD_OPTIONS.indexOf(o.deadzone) >= 0) padSys.cfg.deadzone = o.deadzone;
       if (PAD_CURVE_OPTIONS.indexOf(o.curve) >= 0) padSys.cfg.curve = o.curve;
       if (o.layout === 'x' || o.layout === 'b') padSys.cfg.layout = o.layout;
+      if (o.player === 'p1' || o.player === 'p2') padSys.cfg.player = o.player;
+      padSys.cfg.p1 = padChoice(o.p1);
+      padSys.cfg.p2 = padChoice(o.p2);
       if (typeof o.rumble === 'boolean') padSys.cfg.rumble = o.rumble;
     } catch (err) { /* localStorage 不可用时沿用默认配置 */ }
   }
@@ -1099,34 +1135,49 @@
     if (typeof obj.deadzone === 'number' && obj.deadzone >= 0.05 && obj.deadzone <= 0.7) padSys.cfg.deadzone = Math.round(obj.deadzone * 1000) / 1000;
     if (typeof obj.curve === 'number' && obj.curve >= 1 && obj.curve <= 2.5) padSys.cfg.curve = Math.round(obj.curve * 100) / 100;
     if (obj.layout === 'x' || obj.layout === 'b') padSys.cfg.layout = obj.layout;
+    if (obj.player === 'p1' || obj.player === 'p2') padSys.cfg.player = obj.player;
+    for (const role of ['p1', 'p2']) {
+      if (role in obj) padSys.cfg[role] = padChoice(obj[role]);
+    }
     if (typeof obj.rumble === 'boolean') padSys.cfg.rumble = obj.rumble;
+    if ('p1' in obj || 'p2' in obj || 'player' in obj) syncPads(true);
+    else refreshPadUI();
     savePadCfg();
     refreshKeys();
-    refreshPadUI();
   }
   function resetPadConfig() {
-    padSys.cfg.deadzone = PAD_DEFAULT_CFG.deadzone;
-    padSys.cfg.curve = PAD_DEFAULT_CFG.curve;
-    padSys.cfg.layout = PAD_DEFAULT_CFG.layout;
-    padSys.cfg.rumble = PAD_DEFAULT_CFG.rumble;
-    savePadCfg();
-    refreshKeys();
-    refreshPadUI();
+    setPadConfig(PAD_DEFAULT_CFG);
+  }
+  function selectPadDevice(role, value) {
+    const other = role === 'p1' ? 'p2' : 'p1';
+    if (value === 'auto' || value === 'none') {
+      setPadConfig({ [role]: value });
+      return;
+    }
+    const device = padSys.devices.find(d => String(d.index) === value);
+    if (!device) return;
+    const change = { [role]: device };
+    // 选中了另一人固定的手柄时交换设置，避免同一设备同时控制两队。
+    if (padSys.cfg[other] !== 'auto' && padSys.slots[padSlot(other)] === device.index) {
+      change[other] = padSys.cfg[role];
+    }
+    setPadConfig(change);
   }
   function padInfo() {
     return {
       connected: padSys.connected.map(function (c) { return { index: c.index, id: c.id, name: padShortName(c.id) }; }),
       slots: [padSys.slots[0], padSys.slots[1]],
+      soloSlot: padSys.soloSlot,
       mode: padSys.mode,
       slotUse: [padSys.slotUse[0], padSys.slotUse[1]],
-      cfg: { deadzone: padSys.cfg.deadzone, curve: padSys.cfg.curve, layout: padSys.cfg.layout, rumble: !!padSys.cfg.rumble },
+      cfg: Object.assign({}, padSys.cfg, { p1: padChoice(padSys.cfg.p1), p2: padChoice(padSys.cfg.p2) }),
       labels: padLabels(),
       usePad: { solo: padGroupUsesPad('solo'), p1: padGroupUsesPad('p1'), p2: padGroupUsesPad('p2') },
       navFocus: padFocusId(),
     };
   }
   function padGroupUsesPad(g) {
-    const slot = g === 'p2' ? 1 : 0;
+    const slot = padSlot(g);
     return padSys.slots[slot] !== null && padSys.slots[slot] !== undefined && padSys.slotUse[slot] === 'pad';
   }
   function setInputMode(mode) {
@@ -1134,28 +1185,29 @@
     padSys.mode = mode;
     if (document.body) document.body.classList.toggle('pad-mode', mode === 'pad');
   }
-  function markPadUse(si) {
-    padSys.slotUse[si === 1 ? 1 : 0] = 'pad';
+  function markPadUse(si, menu) {
+    padSys.slotUse[si] = 'pad';
+    if (state.screen === 'keys') {
+      if (padSys.editing !== null && !padSys.slots.includes(padSys.editing)) delete padSys.st[padSys.editing];
+      padSys.editing = padSys.slots[si];
+    }
+    const chooseSolo = autoPads() && (state.screen === 'menu' || (state.screen === 'setup' && state.setupKind === 'solo'));
+    if (menu && (padSys.menuSlot !== si || (chooseSolo && padSys.soloSlot !== si))) {
+      padSys.menuSlot = si;
+      if (chooseSolo) padSys.soloSlot = si;
+      refreshPadUI();
+    }
     setInputMode('pad');
   }
   // 键盘 / 鼠标输入时切回键盘提示；按具体键位判断影响哪个槽位（双人混用时互不干扰）
   function noteKeyboardUse(code) {
     setInputMode('keyboard');
-    let hit0 = false, hit1 = false;
-    if (code && bindAll[code]) {
-      for (let gi = 0; gi < KEY_GROUPS.length; gi++) {
-        const g = KEY_GROUPS[gi];
-        for (let ai = 0; ai < KEY_ACTIONS.length; ai++) {
-          const list = BINDS[g] && BINDS[g][KEY_ACTIONS[ai]];
-          if (list && list.indexOf(code) >= 0) { if (g === 'p2') hit1 = true; else hit0 = true; }
-        }
+    // 单人兼容方向键与 P2 的主键重合，只检查当前比赛使用的组。
+    for (const g of twoPlayerInput() ? ['p1', 'p2'] : ['solo']) {
+      if (KEY_ACTIONS.some(function (a) { return BINDS[g][a].indexOf(code) >= 0; })) {
+        padSys.slotUse[padSlot(g)] = 'keyboard';
       }
     }
-    if (!hit0 && !hit1) { hit0 = true; hit1 = true; }
-    let changed = false;
-    if (hit0 && padSys.slotUse[0] !== 'keyboard') { padSys.slotUse[0] = 'keyboard'; changed = true; }
-    if (hit1 && padSys.slotUse[1] !== 'keyboard') { padSys.slotUse[1] = 'keyboard'; changed = true; }
-    if (changed) refreshKeys();
   }
   function padBtn(gp, idx) {
     const b = gp && gp.buttons ? gp.buttons[idx] : null;
@@ -1167,185 +1219,298 @@
     const a = gp && gp.axes ? gp.axes[i] : 0;
     return typeof a === 'number' && isFinite(a) ? a : 0;
   }
-  function padSt(idx) {
-    let st = padSys.st[idx];
-    if (!st) {
-      st = padSys.st[idx] = {
-        up: false, down: false, left: false, right: false, shoot: false,
-        a: false, b: false, x: false, y: false, start: false,
-        eA: false, eB: false, eStart: false,
-      };
-    }
-    return st;
-  }
-  function padRumble(slot, strong, weak, ms) {
-    if (!padSys.cfg.rumble) return;
-    const idx = padSys.slots[slot === 1 ? 1 : 0];
-    if (idx === null || idx === undefined) return;
-    const gp = padSys.gps[idx];
+  function padRumble(team, strong, weak, ms) {
+    if (!padSys.cfg.rumble || (team === 1 && !twoPlayerInput())) return;
+    const group = twoPlayerInput() ? (team === 1 ? 'p2' : 'p1') : 'solo';
+    const gp = padSys.gps[padSys.slots[padSlot(group)]];
     if (!gp) return;
     try {
       const act = gp.vibrationActuator || (gp.hapticActuators && gp.hapticActuators[0]);
       if (!act) return;
-      if (act.playEffect) act.playEffect('dual-rumble', { startDelay: 0, duration: ms || 140, strongMagnitude: strong == null ? 0.45 : strong, weakMagnitude: weak == null ? 0.3 : weak });
-      else if (act.pulse) act.pulse(strong == null ? 0.5 : strong, ms || 140);
+      let effect;
+      if (act.playEffect) effect = act.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+      else if (act.pulse) effect = act.pulse(strong, ms);
+      if (effect && effect.catch) effect.catch(function () {}); // 系统也可能异步拒绝震动
     } catch (err) { /* 不支持震动的手柄忽略 */ }
   }
+
+  // 0 排除，1 仅供手动选择，2 可识别的非标准手柄，3 浏览器标准映射。
+  function padPriority(gp) {
+    if (!gp || gp.connected === false || !Number.isInteger(gp.index) || gp.index < 0) return 0;
+    const axes = gp.axes ? gp.axes.length : 0, buttons = gp.buttons ? gp.buttons.length : 0;
+    if (!buttons || (axes < 2 && buttons < 16)) return 0;
+    // 浏览器可能给音频设备也添加 STANDARD GAMEPAD 后缀，先排除媒体控制接口。
+    const id = gp.id || '';
+    if (/\b352f(?:[-:]|\s+Product:\s*)0105\b|VID_352F&PID_0105|\bDGM20\b/i.test(id)) return 0;
+    const name = id.replace(/\((?:standard gamepad|vendor:).*$/i, '').replace(/_/g, ' ');
+    if (/microphone|\bmic\b|headset|headphone|speaker|\baudio\b|consumer control|media keys|麦克风|话筒|耳[麦机]|音频|扬声器|多媒体键/i.test(name)) return 0;
+    if (buttons < 4) return 1;
+    if (gp.mapping === 'standard') return 3;
+    return /game\s*pad|joystick|xbox|xinput|dualshock|dualsense|playstation|joy-con|8bitdo|wireless controller|pro controller|手柄/i.test(name) ? 2 : 1;
+  }
+
   function onPadConnected(e) {
-    padSys.dirty = true;
-    if (state.screen === 'playing') {
-      const nm = e && e.gamepad ? padShortName(e.gamepad.id) : '手柄';
-      showEvent('手柄已连接 · ' + nm, true);
-    }
-    refreshPadUI();
+    if (state.screen === 'playing' && padPriority(e.gamepad) >= 2) showEvent('手柄已连接 · ' + padShortName(e.gamepad.id), true);
   }
-  function onPadDisconnected() {
-    padSys.dirty = true;
-    if (state.screen === 'playing') showEvent('手柄已断开', false);
-    clearInput();
-    refreshPadUI();
+  function onPadDisconnected(e) {
+    // 同一轮轮询间隔内拔出再接入时，浏览器可能复用 index 和型号。
+    if (e.gamepad) padSys.detached.add(e.gamepad.index);
   }
-  // 每帧轮询：读取连接状态、分配槽位、合成动作、推进菜单导航
-  function pollGamepads(dt) {
-    if (!navigator || typeof navigator.getGamepads !== 'function') return;
-    let gps = [];
-    try { gps = navigator.getGamepads() || []; } catch (err) { gps = []; }
-    const map = {};
-    const list = [];
-    let sig = '';
-    for (let i = 0; i < gps.length; i++) {
-      const gp = gps[i];
-      if (!gp || gp.connected === false || typeof gp.index !== 'number') continue;
-      map[gp.index] = gp;
-      list.push({ index: gp.index, id: gp.id || ('手柄 #' + gp.index) });
-    }
-    list.sort(function (a, b) { return a.index - b.index; });
-    for (let i = 0; i < list.length; i++) sig += list[i].index + ':' + list[i].id + '|';
-    padSys.gps = map;
-    const forced = padSys.dirty;
-    padSys.dirty = false;
-    if (sig !== padSys.sig || forced) {
-      const hadAny = padSys.sig !== '';
-      const hadSlots = padSys.slots[0] !== null || padSys.slots[1] !== null;
-      padSys.sig = sig;
-      padSys.connected = list;
-      const s0 = list.length ? list[0].index : null;
-      const s1 = list.length > 1 ? list[1].index : null;
-      const slotChanged = s0 !== padSys.slots[0] || s1 !== padSys.slots[1];
-      padSys.slots[0] = s0; padSys.slots[1] = s1;
-      if (slotChanged || !list.length) {
-        padSys.st = {};
-        padSys.nav.dir = ''; padSys.nav.hold = 0;
-        for (let k = 0; k < 2; k++) {
-          const o = padOut[k];
-          o.up = false; o.down = false; o.left = false; o.right = false;
-          o.pass = false; o.shoot = false; o.skill = false; o.special = false;
-          o.mag = 1; o.anyDir = false;
-        }
-        if (hadAny || hadSlots) clearInput();
-        padResetNav();
+
+  function releasePad(slot) {
+    const idx = padSys.slots[slot];
+    const group = twoPlayerInput() ? padRole(slot) : 'solo';
+    if (state.screen === 'playing' && (twoPlayerInput() || slot === padSlot('solo'))) {
+      showEvent('手柄已断开 · ' + padShortName(padSys.gps[idx].id), false);
+      // 拔掉正在蓄力的手柄不算松键射门，键盘仍按住时允许继续蓄力。
+      if (padOut[slot].shoot && !anyDown(BINDS[group].shoot)) {
+        if (group === 'p2') { state.charging2 = false; state.charge2 = 0; edge.shootTap2 = false; }
+        else { state.charging = false; state.charge = 0; edge.shootTap = false; }
       }
-      refreshPadUI();
     }
+    delete padSys.st[idx];
+    resetPadOutput(slot);
+    padSys.slots[slot] = null;
+    padSys.slotUse[slot] = 'keyboard';
+  }
+
+  // 只按完整设备名恢复绑定。遇到同名手柄后保留编号，不能把另一只当成重连。
+  function assignedPads(devices, force) {
+    const slots = [null, null];
     const cfg = padSys.cfg;
-    const dz = cfg.deadzone;
-    const atShoot = cfg.layout === 'b' ? 1 : 2;
-    const atSkill = cfg.layout === 'b' ? 2 : 1;
-    for (let si = 0; si < 2; si++) {
-      const o = padOut[si];
-      o.up = false; o.down = false; o.left = false; o.right = false;
-      o.pass = false; o.shoot = false; o.skill = false; o.special = false;
-      o.mag = 1; o.anyDir = false;
-      const idx = padSys.slots[si];
-      if (idx === null || idx === undefined) continue;
-      const gp = map[idx];
-      if (!gp) continue;
-      const st = padSt(idx);
-      // 左摇杆：径向死区 + 灵敏度曲线（曲线指数越大，中段推杆越慢越稳）；方向判定带迟滞防止边缘抖动
-      const ax = padAxes(gp, 0), ay = padAxes(gp, 1);
-      const raw = Math.sqrt(ax * ax + ay * ay);
-      const mag = raw > dz ? Math.min(1, (raw - dz) / (1 - dz)) : 0;
-      const nx = raw > 0.0001 ? ax / raw : 0;
-      const ny = raw > 0.0001 ? ay / raw : 0;
-      const sUp = mag > 0 && (st.up ? ny < -0.3 : ny < -0.48);
-      const sDown = mag > 0 && (st.down ? ny > 0.3 : ny > 0.48);
-      const sLeft = mag > 0 && (st.left ? nx < -0.3 : nx < -0.48);
-      const sRight = mag > 0 && (st.right ? nx > 0.3 : nx > 0.48);
-      // 十字键（标准映射按钮 12~15）与摇杆等价
-      const dUp = padBtn(gp, 12), dDown = padBtn(gp, 13), dLeft = padBtn(gp, 14), dRight = padBtn(gp, 15);
-      o.up = sUp || dUp; o.down = sDown || dDown; o.left = sLeft || dLeft; o.right = sRight || dRight;
-      o.anyDir = o.up || o.down || o.left || o.right;
-      if (o.anyDir) {
-        const stickDir = sUp || sDown || sLeft || sRight;
-        const dpadDir = dUp || dDown || dLeft || dRight;
-        // 十字键或键盘为满速；摇杆按推杆幅度在 55%~100% 之间缩放（疾跑等固定速度动作不受影响）
-        o.mag = (dpadDir || !stickDir) ? 1 : 0.55 + 0.45 * Math.pow(mag, cfg.curve);
-      }
-      const bA = padBtn(gp, 0), bB = padBtn(gp, 1), bX = padBtn(gp, 2), bY = padBtn(gp, 3), bRT = padBtn(gp, 7), bStart = padBtn(gp, 9);
-      o.pass = bA;
-      o.shoot = padBtn(gp, atShoot) || bRT;
-      o.skill = padBtn(gp, atSkill);
-      o.special = bY;
-      if (o.shoot && !st.shoot && state.screen === 'playing') {
-        if (si === 0) edge.shootTap = true; else edge.shootTap2 = true;
-      }
-      st.eA = bA && !st.a; st.eB = bB && !st.b; st.eStart = bStart && !st.start;
-      st.a = bA; st.b = bB; st.x = bX; st.y = bY; st.start = bStart; st.shoot = o.shoot;
-      st.up = sUp; st.down = sDown; st.left = sLeft; st.right = sRight;
-      if (bA || bB || bX || bY || bRT || bStart || padBtn(gp, 8) || o.anyDir) markPadUse(si);
+    const sameModel = typeof cfg.p1 === 'object' && typeof cfg.p2 === 'object' && cfg.p1.id === cfg.p2.id;
+    let changed = false;
+    for (const role of ['p1', 'p2']) {
+      const pref = cfg[role];
+      if (typeof pref !== 'object') continue;
+      const matches = devices.filter(d => d.id === pref.id);
+      if (!pref.duplicate && (sameModel || !pref.id || matches.length > 1)) { pref.duplicate = true; changed = true; }
+      const device = pref.duplicate ? matches.find(d => d.index === pref.index) : matches[0];
+      if (!device || slots.includes(device.index)) continue;
+      slots[padSlot(role)] = device.index;
+      if (device.index !== pref.index) { pref.index = device.index; changed = true; }
     }
-    refreshKeys();
-    // 比赛中 Start 暂停（消费该边沿并清掉全部手柄的 Start 边沿，避免同帧又被菜单当作确认）
-    if (state.screen === 'playing') {
-      let hitStart = -1;
+    if (changed && !force) savePadCfg();
+    const candidates = devices.filter(d => d.priority >= 2);
+    // 双人比赛期间仅补空位，保留另一人的控制与蓄力。手动指定、离线和仅键鼠都不参与补位。
+    const canRank = autoPads() && state.screen === 'menu' && !padSys.slotUse.includes('pad') &&
+      candidates.some((device, i) => i < 2 && padSys.slots[i] !== null && device.priority > padPriority(padSys.gps[padSys.slots[i]]));
+    if (!force && !canRank) {
       for (let si = 0; si < 2; si++) {
         const idx = padSys.slots[si];
-        if (idx === null || idx === undefined) continue;
-        const st = padSys.st[idx];
-        if (st && st.eStart) { if (hitStart < 0) hitStart = si; st.eStart = false; }
+        if (cfg[padRole(si)] === 'auto' && candidates.some(d => d.index === idx) && !slots.includes(idx)) slots[si] = idx;
       }
-      if (hitStart >= 0) { markPadUse(hitStart); togglePause(); }
     }
-    if (isMenuScreen()) {
-      if (padSys.slots[0] !== null || padSys.slots[1] !== null) { padPollMenu(dt); padNavSync(); }
-    } else {
-      padSys.nav.dir = ''; padSys.nav.hold = 0;
+    if (autoPads() && !twoPlayerInput() && slots[0] === null) {
+      slots[0] = slots[1]; slots[1] = null;
+    }
+    for (let si = 0; si < 2; si++) {
+      if (cfg[padRole(si)] !== 'auto' || slots[si] !== null) continue;
+      const device = candidates.find(d => !slots.includes(d.index));
+      if (device) slots[si] = device.index;
+    }
+    return slots;
+  }
+
+  function syncPads(force = false) {
+    let gps = [], unavailable = false;
+    try {
+      if (typeof navigator.getGamepads === 'function') gps = navigator.getGamepads() || [];
+      else unavailable = true;
+    } catch (err) { unavailable = true; }
+    const map = {};
+    let sig = '';
+    for (const gp of gps) {
+      const priority = padPriority(gp);
+      if (!priority) continue;
+      map[gp.index] = gp;
+      sig += gp.index + ':' + priority + ':' + gp.id + '|';
+    }
+    const slots = padSys.slots;
+    const canPromote = autoPads() && !twoPlayerInput() && slots[0] === null && slots[1] !== null;
+    if (!force && sig === padSys.sig && !padSys.detached.size && !canPromote && unavailable === padSys.unavailable) {
+      padSys.gps = map;
+      return;
+    }
+    function removed(idx) {
+      return idx !== null && (!map[idx] || padSys.detached.has(idx) || map[idx].id !== padSys.gps[idx].id);
+    }
+    const editing = padSys.editing;
+    if (removed(editing)) {
+      delete padSys.st[editing];
+      padSys.editing = null;
+    }
+    for (let si = 0; si < 2; si++) {
+      const idx = slots[si];
+      if (removed(idx)) releasePad(si);
+    }
+    const devices = Object.values(map).map(gp => ({ index: gp.index, id: gp.id || '', priority: padPriority(gp) }));
+    devices.sort((a, b) => b.priority - a.priority || a.index - b.index);
+    const next = assignedPads(devices, force);
+    const solo = slots[padSys.soloSlot], menu = slots[padSys.menuSlot];
+    // 仅在全自动时保留上次选择的第二只手柄，其余情况以首柄（手动时为 P1）为准。
+    padSys.soloSlot = autoPads() && !force && padSys.soloSlot === 1 && solo !== null && next[1] === solo ? 1 : 0;
+    const keepMenu = menu !== null && next.includes(menu) && padSys.slotUse[padSys.menuSlot] === 'pad';
+    padSys.menuSlot = keepMenu ? next.indexOf(menu) : (next[0] === null && next[1] !== null ? 1 : 0);
+    if (!twoPlayerInput() && solo !== next[padSys.soloSlot]) blockHeldButtons(padSys.st[next[padSys.soloSlot]]);
+    for (let si = 0; si < 2; si++) {
+      if (slots[si] !== next[si]) resetPadOutput(si);
+      if (slots[si] !== null && slots[si] !== padSys.editing && !next.includes(slots[si])) delete padSys.st[slots[si]];
+    }
+    padSys.slotUse = next.map(idx => idx !== null && slots.includes(idx) ? padSys.slotUse[slots.indexOf(idx)] : 'keyboard');
+    padSys.slots = next;
+    if (force && state.screen === 'keys') padSys.rearm = true;
+    padSys.sig = sig;
+    padSys.detached.clear();
+    padSys.devices = devices;
+    dom.padIdentify.textContent = devices.length ? '拨动摇杆辨认设备编号' : '';
+    padSys.connected = devices.filter(d => d.priority >= 2 || next.includes(d.index));
+    padSys.unavailable = unavailable;
+    padSys.gps = map;
+    if (padSys.editing === null) {
+      if (!padSys.connected.length) padResetNav();
+      if (!padSys.slotUse.includes('pad')) setInputMode('keyboard');
+    }
+    refreshPadUI();
+  }
+
+  function blockHeldButtons(st) {
+    if (!st) return;
+    st.blocked = st.held;
+    st.waitCenter = !!st.navDir;
+    st.shoot = false;
+  }
+
+  function padMenuDir(dx, dy, previous) {
+    const x = Math.abs(dx), y = Math.abs(dy);
+    if (Math.max(x, y) < (previous ? 0.38 : 0.55)) return '';
+    const horizontal = dx < 0 ? 'left' : 'right';
+    const vertical = dy < 0 ? 'up' : 'down';
+    // 在对角线附近保留上一次方向，防止轻微抖动绕过连发间隔。
+    if (Math.abs(x - y) < 0.1 && (previous === horizontal || previous === vertical)) return previous;
+    return x >= y ? horizontal : vertical;
+  }
+
+  // 实体键按标准按钮编号记位，同一键在菜单、比赛或下一脚点球之间不会重复触发。
+  const PAD_A = 1 << 0, PAD_B = 1 << 1, PAD_X = 1 << 2, PAD_Y = 1 << 3;
+  const PAD_RT = 1 << 7, PAD_START = 1 << 9;
+  function readPad(si, gp) {
+    const cfg = padSys.cfg, o = padOut[si] || {};
+    const reconnect = !padSys.st[gp.index] && state.screen === 'playing' && typeof cfg[padRole(si)] === 'object';
+    const st = padSys.st[gp.index] || (padSys.st[gp.index] = {
+      held: 0, blocked: 0, navDir: '', waitCenter: false, x: 0, y: 0,
+    });
+    const ax = padAxes(gp, 0), ay = padAxes(gp, 1);
+    const raw = Math.hypot(ax, ay);
+    const mag = clamp((raw - cfg.deadzone) / (1 - cfg.deadzone), 0, 1);
+    st.x = mag ? ax / raw : 0;
+    st.y = mag ? ay / raw : 0;
+    const up = padBtn(gp, 12), down = padBtn(gp, 13), left = padBtn(gp, 14), right = padBtn(gp, 15);
+    const dpad = up || down || left || right;
+    if (dpad) {
+      o.up = up; o.down = down; o.left = left; o.right = right;
+    } else if (mag) {
+      // 保留连续方向供移动、传球、射门与技能使用。点球上/中/下分区单独加迟滞。
+      o.stick = st;
+      o.mag = 0.55 + 0.45 * Math.pow(mag, cfg.curve);
+      o.up = st.y < (st.up ? -0.3 : -0.48);
+      o.down = st.y > (st.down ? 0.3 : 0.48);
+      o.left = st.x < -0.48; o.right = st.x > 0.48;
+    }
+    st.up = o.up; st.down = o.down;
+    // 菜单取主轴，回中阈值低于触发阈值，避免临界位置的抖动绕过连发间隔。
+    const dx = dpad ? Number(right) - Number(left) : ax;
+    const dy = dpad ? Number(down) - Number(up) : ay;
+    st.navDir = padMenuDir(dx, dy, st.navDir);
+    if (!st.navDir) st.waitCenter = false;
+
+    let held = 0;
+    for (const i of [0, 1, 2, 3, 7, 9]) if (padBtn(gp, i)) held |= 1 << i;
+    const prev = st.held;
+    st.held = held;
+    if (padSys.rearm || reconnect) blockHeldButtons(st);
+    st.blocked &= held;
+    const active = held & ~st.blocked;
+    st.pressed = active & ~prev;
+    o.pass = !!(active & PAD_A);
+    o.shoot = !!(active & ((cfg.layout === 'b' ? PAD_B : PAD_X) | PAD_RT));
+    o.skill = !!(active & (cfg.layout === 'b' ? PAD_X : PAD_B));
+    o.special = !!(active & PAD_Y);
+    const playing = state.screen === 'playing';
+    const single = !twoPlayerInput() && (playing || state.screen === 'pause');
+    if (single && si !== padSlot('solo')) {
+      st.pressed = 0;
+      return;
+    }
+    if (playing && o.shoot && !st.shoot && (state.phase === 'play' || state.phase === 'penReady' || state.phase === 'penFlight')) {
+      if (si === padSlot('p2') && !single) edge.shootTap2 = true;
+      else edge.shootTap = true;
+    }
+    st.shoot = o.shoot;
+    if (playing && (st.pressed || dpad || mag)) markPadUse(si, !!(st.pressed & PAD_START));
+  }
+
+  // 设置页也可辨认待用设备，只显示最近产生新输入的编号，不把它分给球员。
+  function identifyPadInput() {
+    for (const device of padSys.devices) {
+      const gp = padSys.gps[device.index];
+      let active = Math.hypot(padAxes(gp, 0), padAxes(gp, 1)) > 0.55;
+      for (let i = 0; i < gp.buttons.length && !active; i++) active = padBtn(gp, i);
+      if (active && !device.active) dom.padIdentify.textContent = '最近操作 · 设备 #' + (device.index + 1);
+      device.active = active;
     }
   }
-  // 面板界面的手柄导航：摇杆 / 十字键移动焦点（带连发），A 确认，B 返回，Start 等同回车
-  function padPollMenu(dt) {
-    const nav = padSys.nav;
-    let dir = '', dirSi = 0, action = '', actSi = 0;
+
+  function pollGamepads(dt) {
+    if (padSys.blurred || document.hidden) return;
+    syncPads();
+    if (state.screen === 'keys') identifyPadInput();
+    let pause = false;
     for (let si = 0; si < 2; si++) {
+      resetPadOutput(si);
       const idx = padSys.slots[si];
-      if (idx === null || idx === undefined) continue;
-      const gp = padSys.gps[idx];
-      if (!gp) continue;
-      const st = padSt(idx);
-      const ax = padAxes(gp, 0), ay = padAxes(gp, 1);
-      let dx = 0, dy = 0;
-      if (padBtn(gp, 14) || ax < -0.55) dx = -1; else if (padBtn(gp, 15) || ax > 0.55) dx = 1;
-      if (padBtn(gp, 12) || ay < -0.55) dy = -1; else if (padBtn(gp, 13) || ay > 0.55) dy = 1;
-      let d = '';
-      if (dx !== 0 && Math.abs(dx) >= Math.abs(dy)) d = dx < 0 ? 'left' : 'right';
-      else if (dy !== 0) d = dy < 0 ? 'up' : 'down';
-      if (d && !dir) { dir = d; dirSi = si; }
-      if (!action) {
-        if (st.eA) { action = 'confirm'; actSi = si; }
-        else if (st.eB) { action = 'back'; actSi = si; }
-        else if (st.eStart) { action = 'start'; actSi = si; }
-      }
+      if (idx === null) continue;
+      readPad(si, padSys.gps[idx]);
+      if (padSys.st[idx].pressed & PAD_START) pause = true;
     }
+    const editing = state.screen === 'keys' && padSys.editing !== null && !padSys.slots.includes(padSys.editing);
+    if (editing) readPad(-1, padSys.gps[padSys.editing]);
+    padSys.rearm = false;
+    refreshKeys();
+    if (!padSys.connected.length && !editing) return;
+    if (state.screen === 'playing') {
+      // 暂停优先，不能让同帧的 A / B 或方向再次操作刚打开的暂停菜单。
+      if (pause) { togglePause(); padNavSync(); }
+    } else if (isMenuScreen()) {
+      padPollMenu(dt, editing);
+      padNavSync();
+    }
+  }
+
+  function padPollMenu(dt, editing) {
+    const nav = padSys.nav;
+    let dir = '', action = 0, source = -1;
+    const indices = editing ? padSys.slots.concat(padSys.editing) : padSys.slots;
+    for (let si = 0; si < indices.length; si++) {
+      const st = padSys.st[indices[si]];
+      if (!st || (si !== padSlot('solo') && state.screen === 'pause' && !twoPlayerInput())) continue;
+      if (source < 0 && st.pressed) source = si;
+      if (!dir && !st.waitCenter && st.navDir) { dir = st.navDir; source = si; }
+      action = st.pressed & (PAD_A | PAD_B | PAD_START);
+      if (action) { source = si; break; }
+    }
+    if (source === 2) setInputMode('pad');
+    else if (source >= 0) markPadUse(source, true);
     if (dir) {
-      if (dir !== nav.dir) { nav.dir = dir; nav.hold = 0.34; padNavMove(dir); markPadUse(dirSi); }
+      if (dir !== nav.dir) { nav.dir = dir; nav.hold = 0.34; padNavMove(dir); }
       else {
         nav.hold -= dt;
-        if (nav.hold <= 0) { nav.hold = 0.12; padNavMove(dir); markPadUse(dirSi); }
+        if (nav.hold <= 0) { nav.hold = 0.12; padNavMove(dir); }
       }
     } else { nav.dir = ''; nav.hold = 0; }
-    if (action === 'confirm') { markPadUse(actSi); padNavConfirm(); }
-    else if (action === 'back') { markPadUse(actSi); padNavBack(); }
-    else if (action === 'start') { markPadUse(actSi); padNavStart(); }
+    if (action & PAD_B) padNavBack();
+    else if (action & PAD_A) padNavConfirm();
+    else if (action & PAD_START) padNavStart();
   }
 
   // ---- 键位存储 ----
@@ -1654,6 +1819,7 @@
       return;
     }
     if (state.screen === 'keys') {
+      if (e.target.tagName === 'SELECT' && code !== 'Escape') return;
       if (!e.repeat && (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter')) {
         e.preventDefault(); closeKeyPanel();
       }
@@ -1696,7 +1862,7 @@
   }
 
   function onMouseDown(e) {
-    noteKeyboardUse(null);
+    noteKeyboardUse('Mouse' + e.button);
     if (capture) { e.preventDefault(); handleCaptureMouse(e.button); return; }
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     const code = 'Mouse' + e.button;
@@ -1737,12 +1903,15 @@
   }
 
   function onWindowBlur() {
+    padSys.blurred = true;
+    padSys.rearm = true;
     if (state.screen === 'playing') togglePause();
     clearInput();
   }
 
   function onVisibility() {
     if (document.hidden) {
+      padSys.rearm = true;
       if (state.screen === 'playing') togglePause();
       clearInput(); acc = 0; lastTime = 0;
     } else { lastTime = 0; acc = 0; }
@@ -1933,8 +2102,8 @@
 
   // 射门目标点：蓄力时按上/下选角度（打满球门宽度），不按则跟随面朝方向
   function humanShotTargetY(p, k) {
-    const dirYin = (k.down ? 1 : 0) - (k.up ? 1 : 0);
-    const aim = dirYin !== 0 ? dirYin : clamp(p.dirY * 1.25, -1, 1);
+    const dirYin = inputY(k);
+    const aim = k.stick || dirYin !== 0 ? dirYin : clamp(p.dirY * 1.25, -1, 1);
     return clamp(CY + aim * (GOAL_HALF - 16), GOAL_TOP + 14, GOAL_BOT - 14);
   }
 
@@ -3068,8 +3237,7 @@
     }
 
     // 方向输入（魅惑期间上下左右颠倒）
-    let ix = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-    let iy = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+    let ix = inputX(k), iy = inputY(k);
     if (p.charmT > 0) { ix = -ix; iy = -iy; }
     const hasDir = ix !== 0 || iy !== 0;
     if (hasDir) {
@@ -3585,8 +3753,7 @@
     // —— 传球 / 切换 ——
     if (!muted && k.pass && !passPrev) {
       if (ball.owner === p) {
-        let ax = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-        let ay = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+        let ax = inputX(k), ay = inputY(k);
         if (charmed) { ax = -ax; ay = -ay; }
         if (ax === 0 && ay === 0) { ax = p.dirX; ay = p.dirY; }
         const len = Math.sqrt(ax * ax + ay * ay) || 1;
@@ -3603,13 +3770,12 @@
     const dashing = p.dashT > 0;
     const base = HUMAN_SPEED * (solo0 ? 1 + 0.05 * state.upgrades[0] : 1) * (dashing ? DASH_MUL : 1) * speedMulOf(p);
     const sp = ball.owner === p ? base * 0.94 : base;
-    let ix = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-    let iy = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+    let ix = inputX(k), iy = inputY(k);
     if (charmed) { ix = -ix; iy = -iy; }   // 魅惑：方向颠倒
     if (ix === 0 && iy === 0 && dashing) { ix = p.dashDirX; iy = p.dashDirY; }   // 加速时即使不按方向也沿冲刺方向冲出去
     if (ix !== 0 || iy !== 0) {
       // 摇杆模拟量：只有摇杆推杆不足满幅时按 55%~100% 缩放速度（键盘、十字键、疾跑均为满速）
-      const ana = (typeof k.mag === 'number' && k.mag > 0 && k.mag < 1 && !dashing) ? k.mag : 1;
+      const ana = dashing ? 1 : k.mag;
       const inv = (sp * ana) / Math.sqrt(ix * ix + iy * iy);
       p.dvx = ix * inv; p.dvy = iy * inv;
       const l2 = Math.sqrt(p.dvx * p.dvx + p.dvy * p.dvy) || 1;
@@ -4644,7 +4810,7 @@
     state.charging2 = false; state.charge2 = 0;
     ball.homingT = 0; ball.isShot = false; ball.powerStrike = false;
     padRumble(0, 0.6, 0.45, 180);
-    if (padSys.slots[1] !== null && padSys.slots[1] !== undefined) padRumble(1, 0.6, 0.45, 180);
+    if (twoPlayerInput()) padRumble(1, 0.6, 0.45, 180);
     // 每轮得分后（无论哪方得分）：主控自动切到当前站位最靠前的前锋
     focusFrontForHumans(true);
     const gx = team === 0 ? FR + 14 : FIELD.x - 14;
@@ -5546,7 +5712,8 @@
       if (pen.phase === 'penReady') {
         const mv = (kDown ? 1 : 0) - (kUp ? 1 : 0);
         if (mv !== 0) {
-          keeper.y = clamp(keeper.y + mv * 190 * dt, GOAL_TOP + 6, GOAL_BOT - 6);
+          const keeperKeys = pen.aiShooter ? keys : (pen.keeperTeam === 0 ? k1 : k2);
+          keeper.y = clamp(keeper.y + mv * keeperKeys.mag * 190 * dt, GOAL_TOP + 6, GOAL_BOT - 6);
           keeper.dirY = mv;
         }
       }
@@ -6565,7 +6732,6 @@
     const u = view.ui;
     const vs = state.mode === 'versus';
     const group = vs ? (team === 0 ? 'p1' : 'p2') : 'solo';
-    const keysrc = keyCustom[group] || KEY_DEFAULT[group];
     const rc = cooldownPanelRect(team, right);
     const x = rc.x, y = rc.y, PW = rc.w, PH = rc.h;
 
@@ -6586,7 +6752,7 @@
     c.textAlign = 'right';
     c.font = 'bold ' + (10.5 * u) + 'px ' + FONT;
     c.fillStyle = 'rgba(203, 213, 225, 0.85)';
-    c.fillText(keyLabel(keysrc.skill) + ' 基本 · ' + (state.skillMode ? keyLabel(keysrc.special) + ' 独特' : '无独特技能'), x + PW - 11 * u, y + 14 * u);
+    c.fillText(keyHintLabel(group, 'skill') + ' 基本 · ' + (state.skillMode ? keyHintLabel(group, 'special') + ' 独特' : '无独特技能'), x + PW - 11 * u, y + 14 * u);
 
     // 两行冷却条：row 0 基本技能，row 1 独特技能
     for (let row = 0; row < 2; row++) {
@@ -7233,17 +7399,20 @@
     // 底部操作提示（按当前输入设备切换：键盘 / 手柄）
     if (state.screen === 'playing') {
       const pauseKey = keyLabel(keyCurrent('global', 'pause'));
-      const anyPad = padGroupUsesPad('solo') || padGroupUsesPad('p1') || padGroupUsesPad('p2');
-      const pauseTxt = anyPad ? 'Start' : pauseKey;
+      const pad1 = padGroupUsesPad(vs ? 'p1' : 'solo');
+      const pad2 = vs && padGroupUsesPad('p2');
+      const pause1 = pad1 ? padLabels(padSlot(vs ? 'p1' : 'solo')).pause : pauseKey;
+      const pause2 = pad2 ? padLabels(padSlot('p2')).pause : pauseKey;
+      const pauseTxt = vs && pause1 !== pause2 ? pause1 + ' / ' + pause2 : pause1;
       const hint = vs
         ? 'P1 ' + keySummaryShort('p1', true) + '  ｜  P2 ' + keySummaryShort('p2', true) + '  ｜  ' + pauseTxt + ' 暂停'
         : keySummaryShort('solo') + '  ｜  蓄力时 ↑/↓ 选角度  ｜  ' + pauseTxt + ' 暂停';
       c.font = 'bold ' + (11.5 * u) + 'px ' + FONT;
-      const tw = c.measureText(hint).width + 28 * u;
+      const tw = Math.min(w - 28 * u, c.measureText(hint).width + 28 * u);
       drawPill(c, 14 * u, h - 34 * u, tw, 24 * u, 'rgba(6, 14, 24, 0.72)', 'rgba(255,255,255,0.1)');
       c.textAlign = 'left';
       c.fillStyle = 'rgba(226, 232, 240, 0.86)';
-      c.fillText(hint, 28 * u, h - 22 * u);
+      c.fillText(hint, 28 * u, h - 22 * u, tw - 28 * u);
     }
 
     // 门将持球提示
@@ -7300,7 +7469,7 @@
 
   function keySummaryShort(g, compact) {
     if (padGroupUsesPad(g)) {
-      const m = padLabels();
+      const m = padLabels(padSlot(g));
       return compact
         ? '摇杆·' + m.pass + '传/切 ' + m.shoot + '射门 ' + m.skill + '技能' + (state.skillMode ? ' ' + m.special + '独特' : '')
         : '左摇杆/十字键 移动 · ' + m.pass + ' 传/切 · ' + m.shoot + ' 射门 · ' + m.skill + ' 技能（疾跑/滑铲）' + (state.skillMode ? ' · ' + m.special + ' 独特技能' : '');
@@ -7320,7 +7489,7 @@
   // 单个动作的按键提示（手柄或键盘）：面板 / 点球 HUD 提示随当前设备切换
   function keyHintLabel(g, a) {
     if (padGroupUsesPad(g)) {
-      const m = padLabels();
+      const m = padLabels(padSlot(g));
       if (a === 'up') return '↑';
       if (a === 'down') return '↓';
       if (a === 'left') return '←';
@@ -7353,6 +7522,24 @@
       c.fillStyle = 'rgba(255,255,255,0.06)'; c.fill();
       c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.2 * u; c.stroke();
     }
+  }
+
+  function penaltyControlsHint() {
+    const vs = twoPlayerInput();
+    const shooter = vs ? (pen.shooterTeam === 0 ? 'p1' : 'p2') : 'solo';
+    const keeper = vs ? (pen.keeperTeam === 0 ? 'p1' : 'p2') : 'solo';
+    const hints = [];
+    if (!pen.aiShooter) {
+      const shot = keyHintLabel(shooter, 'shoot') + (padGroupUsesPad(shooter) ? ' / ' + padLabels(padSlot(shooter)).trigger : '');
+      hints.push((vs ? shooter.toUpperCase() : '你') + '主罚：按 ' + shot + ' 助跑，触球时 ' +
+        keyHintLabel(shooter, 'up') + '/' + keyHintLabel(shooter, 'down') + ' 定方向');
+    }
+    if (!pen.aiKeeper) {
+      const dive = keyHintLabel(keeper, 'pass') + ' / ' + keyHintLabel(keeper, 'shoot') + (padGroupUsesPad(keeper) ? '' : ' / 空格');
+      hints.push((vs ? keeper.toUpperCase() : '你') + '守门：' + keyHintLabel(keeper, 'up') + '/' +
+        keyHintLabel(keeper, 'down') + ' 移动 · 方向 + ' + dive + ' 扑救');
+    }
+    return hints.join('  ｜  ');
   }
 
   function drawPenaltyHud(c) {
@@ -7395,9 +7582,9 @@
       c.fillText((vsM ? 'P1 ' : '') + TEAM0 + ' ' + state.score[0] + ' : ' + state.score[1] + ' ' + (vsM ? 'P2 ' : '') + state.cfg.opp, cx, by + 44 * u);
       c.font = 'bold ' + (12 * u) + 'px ' + FONT;
       c.fillStyle = '#93c5fd';
-      c.fillText('主罚：' + (pen.shooterTeam === 0 ? (vsM ? 'P1' : '你') : 'AI'), cx - 96 * u, by + 74 * u);
+      c.fillText('主罚：' + (vsM ? 'P' + (pen.shooterTeam + 1) : (pen.aiShooter ? 'AI' : '你')), cx - 96 * u, by + 74 * u);
       c.fillStyle = '#fca5a5';
-      c.fillText('守门：' + (pen.keeperTeam === 0 ? (vsM ? 'P1' : '你') : 'AI'), cx + 96 * u, by + 74 * u);
+      c.fillText('守门：' + (vsM ? 'P' + (pen.keeperTeam + 1) : (pen.aiKeeper ? 'AI' : '你')), cx + 96 * u, by + 74 * u);
     } else if (solo) {
       c.font = 'bold ' + (27 * u) + 'px ' + FONT;
       c.fillStyle = '#ffffff';
@@ -7430,26 +7617,13 @@
 
     // 底部操作提示
     if (state.screen === 'playing' && (pen.phase === 'penReady' || pen.phase === 'penFlight')) {
-      let hint;
-      if (match && pen.soloHuman) {
-        hint = '射门：按 ' + keyHintLabel('solo', 'shoot') + ' 从远处助跑，触球瞬间 ' + keyHintLabel('solo', 'up') + '/' + keyHintLabel('solo', 'down') + ' 定方向（对方门将 AI 会扑救）';
-      } else if (solo) {
-        hint = '守门：' + keyHintLabel('solo', 'up') + ' / ' + keyHintLabel('solo', 'down') + ' 移动 · 按住方向 + ' + keyHintLabel('solo', 'shoot') + ' / 空格 扑救';
-      } else if (soloM) {
-        const su = keyHintLabel('solo', 'up'), sd = keyHintLabel('solo', 'down'), ss = keyHintLabel('solo', 'shoot');
-        if (pen.shooterTeam === 0) hint = '你主罚：按 ' + ss + ' 从远处助跑，触球瞬间 ' + su + '/' + sd + ' 定方向（AI 门将扑救）';
-        else hint = '你守门：' + su + ' / ' + sd + ' 移动 · 按住方向 + ' + ss + ' / 空格 扑救（AI 主罚）';
-      } else if (pen.shooterTeam === 0) {
-        hint = 'P1 射门：按 ' + keyHintLabel('p1', 'shoot') + ' 从远处助跑，触球瞬间 ' + keyHintLabel('p1', 'up') + '/' + keyHintLabel('p1', 'down') + ' 定方向   ｜   P2 守门：' + keyHintLabel('p2', 'up') + '/' + keyHintLabel('p2', 'down') + ' 移动 · 空格 / ' + keyHintLabel('p2', 'pass') + ' 扑救';
-      } else {
-        hint = 'P2 射门：按 ' + keyHintLabel('p2', 'shoot') + ' 从远处助跑，触球瞬间 ' + keyHintLabel('p2', 'up') + '/' + keyHintLabel('p2', 'down') + ' 定方向   ｜   P1 守门：' + keyHintLabel('p1', 'up') + '/' + keyHintLabel('p1', 'down') + ' 移动 · 空格 / ' + keyHintLabel('p1', 'pass') + ' 扑救';
-      }
+      const hint = penaltyControlsHint();
       c.font = 'bold ' + (12.5 * u) + 'px ' + FONT;
       const tw = Math.min(w - 24 * u, c.measureText(hint).width + 34 * u);
       drawPill(c, cx - tw / 2, h - 42 * u, tw, 28 * u, 'rgba(6, 14, 24, 0.84)', 'rgba(255,255,255,0.14)');
       c.textAlign = 'center';
       c.fillStyle = '#e2e8f0';
-      c.fillText(hint, cx, h - 28 * u);
+      c.fillText(hint, cx, h - 28 * u, tw - 34 * u);
     }
 
     // 回合结果大横幅
@@ -7796,19 +7970,11 @@
     }
     return (f.className || '').split(' ')[0] || 'button';
   }
-  function padVisibleBtns() {
+  function padVisibleControls() {
     const panel = activePanelEl();
     if (!panel) return [];
-    const els = panel.querySelectorAll('button');
-    const out = [];
-    for (let i = 0; i < els.length; i++) {
-      const el = els[i];
-      if (el.disabled || el.classList.contains('hidden')) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) continue;
-      out.push(el);
-    }
-    return out;
+    const els = panel.querySelectorAll('button, select, input[type="checkbox"]');
+    return Array.from(els).filter(function (el) { return !el.disabled && el.getClientRects().length; });
   }
   function padSetFocus(el) {
     if (padSys.nav.focus === el) return;
@@ -7821,41 +7987,43 @@
   }
   function padNavSync() {
     if (!isMenuScreen() || !dom) { padResetNav(); return; }
-    const list = padVisibleBtns();
-    if (!list.length) { return; }
     const cur = padSys.nav.focus;
-    if (padSys.nav.screen === state.screen && cur && list.indexOf(cur) >= 0) return;
+    if (padSys.nav.screen === state.screen && cur && !cur.disabled && cur.getClientRects().length) return;
     padSys.nav.screen = state.screen;
-    if (cur) cur.classList.remove('pad-focus');
-    // 默认焦点：面板里的主按钮（.btn.primary 且可见），否则第一个可见按钮
-    let def = null;
-    const panel = activePanelEl();
-    if (panel) {
-      const prims = panel.querySelectorAll('.btn.primary');
-      for (let i = 0; i < prims.length; i++) if (list.indexOf(prims[i]) >= 0) { def = prims[i]; break; }
-    }
-    padSetFocus(def || list[0]);
+    const list = padVisibleControls();
+    const primary = list.find(function (el) { return el.matches('.btn.primary'); });
+    padSetFocus(primary || list[0] || null);
   }
   function padNavMove(dir) {
+    if (capture) return;
     padNavSync();
-    const list = padVisibleBtns();
     const cur = padSys.nav.focus;
-    if (!cur || list.indexOf(cur) < 0) return;
-    const cr = cur.getBoundingClientRect();
-    const ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
-    let best = null, bestScore = Infinity;
-    for (let i = 0; i < list.length; i++) {
-      const el = list[i];
-      if (el === cur) continue;
+    if (!cur) return;
+    // 技能网格独立滚动。把所有行按比例排在网格内，避免屏幕外的卡片与模式、开始按钮重叠。
+    const grid = dom.skillGrid;
+    const box = grid && grid.getBoundingClientRect();
+    function center(el) {
       const r = el.getBoundingClientRect();
-      const x = r.left + r.width / 2, y = r.top + r.height / 2;
-      const dx = x - ccx, dy = y - ccy;
-      let along = 0, perp = 0;
-      if (dir === 'left') { if (dx > -4) continue; along = -dx; perp = Math.abs(dy); }
-      else if (dir === 'right') { if (dx < 4) continue; along = dx; perp = Math.abs(dy); }
-      else if (dir === 'up') { if (dy > -4) continue; along = -dy; perp = Math.abs(dx); }
-      else { if (dy < 4) continue; along = dy; perp = Math.abs(dx); }
-      const score = along + perp * 1.8;
+      let y = r.top + r.height / 2;
+      if (el.parentElement === grid && grid.scrollHeight) {
+        y = box.top + (y - box.top + grid.scrollTop) * box.height / grid.scrollHeight;
+      }
+      return { x: r.left + r.width / 2, y: y };
+    }
+    const from = center(cur);
+    const horizontal = dir === 'left' || dir === 'right';
+    const sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, bestScore = Infinity;
+    for (const el of padVisibleControls()) {
+      if (el === cur) continue;
+      const to = center(el);
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const along = sign * (horizontal ? dx : dy);
+      if (along < 4) continue;
+      // 左右仅在同一行移动，上下先找相邻行，再选最近一列。键盘组各列的说明高度可能不同。
+      const keyPair = cur.classList.contains('key-btn') && el.classList.contains('key-btn');
+      if (horizontal && Math.abs(dy) > (keyPair ? 16 : 4)) continue;
+      const score = horizontal ? along + Math.abs(dy) : along + Math.abs(dx) * (keyPair ? 0.5 : 0.01);
       if (score < bestScore) { bestScore = score; best = el; }
     }
     if (best) padSetFocus(best);
@@ -7868,7 +8036,18 @@
     padNavSync();
     const f = padSys.nav.focus;
     if (f && document.contains(f) && !f.disabled) {
-      try { f.click(); } catch (err) { /* 忽略点击异常 */ }
+      if (f.tagName === 'SELECT' && f.options.length) {
+        // 原生下拉弹层无法接收 Gamepad 输入，A 逐项循环并复用鼠标设置的保存逻辑。
+        for (let i = 1; i <= f.options.length; i++) {
+          const next = (f.selectedIndex + i) % f.options.length;
+          if (f.options[next].disabled) continue;
+          f.selectedIndex = next;
+          f.dispatchEvent(new Event('change', { bubbles: true }));
+          break;
+        }
+      } else {
+        f.click();
+      }
     } else {
       primaryAction();
     }
@@ -7879,7 +8058,7 @@
     if (s === 'setup') closeSetup();
     else if (s === 'keys') closeKeyPanel();
     else if (s === 'pause') togglePause();
-    else if (s === 'draw') goMenu();
+    else if (s === 'draw' || s === 'champion' || s === 'versusEnd' || s === 'penEnd') goMenu();
   }
   function padNavStart() {
     if (capture) return;
@@ -7891,33 +8070,84 @@
     else if (s === 'setup') confirmSetupStart();
     else if (s === 'result' || s === 'champion' || s === 'versusEnd' || s === 'draw' || s === 'penEnd') primaryAction();
   }
+  function padCardText(group) {
+    const slot = padSlot(group);
+    if (padSys.slots[slot] === null) return keySummaryLine(group);
+    const m = padLabels(slot);
+    const actions = m.pass + ' 传/切 · ' + m.shoot + ' / ' + m.trigger + ' 射门 · ' + m.skill + ' 疾跑/滑铲 · ' + m.special + ' 独特技能';
+    if (group === 'solo') return '左摇杆移动，轻推慢走，推满全速。\n' + actions + '\n按住射门键蓄力，调整摇杆角度后松开射门。';
+    return '手柄 #' + (padSys.slots[slot] + 1) + ' · ' + actions;
+  }
+
+  function padDeviceLabel(device) { return '#' + (device.index + 1) + ' ' + padShortName(device.id); }
+  function refreshPadSelect(role) {
+    const select = dom.padDevices[role], pref = padSys.cfg[role];
+    const other = role === 'p1' ? 'p2' : 'p1';
+    const current = padSys.devices.find(d => d.index === padSys.slots[padSlot(role)]);
+    const auto = pref === 'auto' && current ? '自动 · ' + padDeviceLabel(current) : '自动分配';
+    const options = [new Option(auto, 'auto')];
+    for (const device of padSys.devices) {
+      const swap = padSys.cfg[other] !== 'auto' && device.index === padSys.slots[padSlot(other)];
+      const suffix = swap ? '（与 ' + other.toUpperCase() + ' 交换）' : device.priority === 1 ? '（需手动选择）' : '';
+      const option = new Option(padDeviceLabel(device) + suffix, String(device.index));
+      option.title = device.id;
+      options.push(option);
+    }
+    options.push(new Option('仅键鼠', 'none'));
+    if (typeof pref === 'object' && !current) {
+      const offline = new Option('离线 · ' + padDeviceLabel(pref), 'offline');
+      offline.disabled = true;
+      options.push(offline);
+    }
+    select.replaceChildren(...options);
+    select.value = typeof pref === 'string' ? pref : (current ? String(current.index) : 'offline');
+    select.title = select.selectedOptions[0].textContent;
+  }
+
   function refreshPadUI() {
     if (!dom) return;
-    const conn = padSys.connected;
-    if (dom.padStatus) {
-      let status;
-      if (!conn.length) status = '未连接';
-      else {
-        const parts = [];
-        for (let i = 0; i < conn.length; i++) parts.push('#' + conn[i].index + ' ' + padShortName(conn[i].id) + (i === 0 ? '（单人 / P1）' : i === 1 ? '（P2）' : ''));
-        status = '已连接：' + parts.join(' · ');
-      }
-      dom.padStatus.textContent = status;
-      dom.padStatus.classList.toggle('on', conn.length > 0);
+    const cfg = padSys.cfg, conn = padSys.connected;
+    document.body.classList.toggle('pad-connected', conn.length > 0);
+    const m = padLabels(), layouts = padLabelSet(padSys.menuSlot);
+    const parts = [];
+    for (const player of ['p1', 'p2']) {
+      const slot = padSlot(player);
+      const gp = padSys.gps[padSys.slots[slot]];
+      if (!gp) continue;
+      const role = (slot === padSlot('solo') ? '单人 / ' : '') + player.toUpperCase();
+      const duplicate = conn.some(other => other.index !== gp.index && other.id === gp.id);
+      parts.push((duplicate ? padDeviceLabel(gp) : padShortName(gp.id)) + '（' + role + '）');
     }
-    if (dom.padMenuLine) {
-      dom.padMenuLine.textContent = conn.length
-        ? '手柄已连接：' + padShortName(conn[0].id) + (conn.length > 1 ? ' + ' + padShortName(conn[1].id) : '') + ' · 左摇杆 / 十字键 选择 · A 确认 · B 返回 · Start 暂停 / 确认'
-        : '手柄：未连接（接上 USB / 蓝牙手柄后按任意键即可识别；左摇杆 / 十字键 选择 · A 确认 · B 返回）';
+    const active = parts.length > 0;
+    if (conn.length > parts.length) parts.push((conn.length - parts.length) + ' 只待用');
+    const offline = ['p1', 'p2'].filter(role => typeof cfg[role] === 'object' && padSys.slots[padSlot(role)] === null);
+    let status = '未连接';
+    if (conn.length) status = '已连接：' + parts.join(' · ');
+    else if (padSys.unavailable) status = '此页面无法读取手柄，请使用支持 Gamepad 的浏览器并检查页面权限';
+    else if (padSys.devices.length) status = '发现未确认的设备';
+    if (offline.length) status += ' · ' + offline.join(' / ').toUpperCase() + ' 指定手柄离线';
+    dom.padStatus.textContent = status;
+    dom.padStatus.classList.toggle('on', conn.length > 0);
+    dom.padMenuLine.textContent = active
+      ? '手柄' + status + ' · 左摇杆 / 十字键 选择 · ' + m.confirm + ' 确认 · ' + m.back + ' 返回 · ' + m.pause + ' 暂停 / 确认'
+      : '手柄：' + status + (padSys.unavailable ? '' : padSys.devices.length ? ' · 可在按键设置中选择设备' : '（连接 USB / 蓝牙手柄后，在当前页面按一下手柄按键）');
+    for (const role of ['p1', 'p2']) refreshPadSelect(role);
+    dom.padPlayer.disabled = !autoPads();
+    dom.padMapNote.textContent = (autoPads() ? '双方自动时，单人跟随开赛手柄。' : '手动分配时，单人使用 P1 设置。指定手柄离线时保留位置。') +
+      (active ? '摇杆移动焦点，' + m.confirm + ' 切换选项，' + m.back + ' 返回。' : '连接后按一下手柄按键，未自动识别的设备可在上方选择。');
+    dom.padDeadzone.value = String(cfg.deadzone);
+    dom.padSens.value = String(cfg.curve);
+    for (const option of dom.padLayout.options) {
+      const l = layouts[option.value];
+      option.textContent = l.pass + ' 传 · ' + l.shoot + ' 射门 · ' + l.skill + ' 技能 · ' + l.special + ' 独特';
     }
-    const m = padLabels();
-    if (dom.padMapNote) {
-      dom.padMapNote.textContent = '当前映射：左摇杆 / 十字键 移动 · A 传/切（守门也可扑救）· ' + m.shoot + ' 射门（按住蓄力，松开射出）· ' + m.skill + ' 疾跑/滑铲 · Y 独特技能 · Start 暂停 / 面板确认 · B 面板返回。双人模式第一只手柄控制 P1、第二只控制 P2；未接手柄的玩家继续用键盘 / 鼠标，互不影响。';
-    }
-    if (dom.padDeadzone) dom.padDeadzone.value = String(padSys.cfg.deadzone);
-    if (dom.padSens) dom.padSens.value = String(padSys.cfg.curve);
-    if (dom.padLayout) dom.padLayout.value = padSys.cfg.layout;
-    if (dom.padRumble) dom.padRumble.checked = !!padSys.cfg.rumble;
+    dom.padLayout.value = cfg.layout;
+    dom.padPlayer.value = cfg.player;
+    dom.padRumble.checked = cfg.rumble;
+    for (const key of document.querySelectorAll('kbd[data-pad]')) key.textContent = m[key.dataset.pad];
+    dom.cardSoloPad.textContent = padCardText('solo');
+    dom.cardP1Pad.textContent = 'P1 ' + padCardText('p1');
+    dom.cardP2Pad.textContent = 'P2 ' + padCardText('p2');
   }
 
   function diffName(id) {
@@ -8001,7 +8231,7 @@
     if (!vsKind && state.skillTarget !== 0) state.skillTarget = 0;
     if (vsKind && state.skillTarget === 0) state.skillTarget = 1;
     if (dom.setupEyebrow) dom.setupEyebrow.textContent = vsKind ? '双人对战 · 赛前设置' : '单人征程 · 赛前设置';
-    if (dom.btnSetupStart) dom.btnSetupStart.innerHTML = (vsKind ? '开始对战' : '开始征程') + ' <kbd class="kb-only">Enter</kbd><kbd class="pad-only">A</kbd>';
+    if (dom.btnSetupStart) dom.btnSetupStart.firstChild.textContent = (vsKind ? '开始对战' : '开始征程') + ' ';
     if (dom.btnModeNormal) {
       dom.btnModeNormal.classList.toggle('active', !on);
       dom.btnModeNormal.setAttribute('aria-pressed', on ? 'false' : 'true');
@@ -8128,6 +8358,7 @@
     if (state.screen !== 'menu') return;
     capture = null; clearInput();
     state.screen = 'keys';
+    dom.padIdentify.textContent = padSys.devices.length ? '拨动摇杆辨认设备编号' : '';
     refreshKeysUI();
     setKeysMsg(KEY_MSG_DEFAULT, false);
     showPanel('keys');
@@ -8135,8 +8366,14 @@
 
   function closeKeyPanel() {
     capture = null; clearInput();
+    if (padSys.editing !== null && !padSys.slots.includes(padSys.editing)) {
+      delete padSys.st[padSys.editing];
+      setInputMode('keyboard');
+    }
+    padSys.editing = null;
     state.screen = 'menu';
     refreshKeysUI();
+    refreshPadUI();
     showPanel('menu');
   }
 
@@ -8376,6 +8613,7 @@
       pad: (function () {
         const info = padInfo();
         info.hints = { solo: keySummaryShort('solo'), p1: keySummaryShort('p1', true), p2: keySummaryShort('p2', true) };
+        if (state.mode === 'penalty') info.hints.penalty = penaltyControlsHint();
         info.bodyPadMode = !!(document.body && document.body.classList.contains('pad-mode'));
         info.statusText = dom && dom.padStatus ? dom.padStatus.textContent : '';
         info.menuLine = dom && dom.padMenuLine ? dom.padMenuLine.textContent : '';
@@ -8930,11 +9168,17 @@
       cardSoloKeys: document.getElementById('card-solo-keys'),
       cardP1Keys: document.getElementById('card-p1-keys'),
       cardP2Keys: document.getElementById('card-p2-keys'),
+      cardSoloPad: document.getElementById('card-solo-pad'),
+      cardP1Pad: document.getElementById('card-p1-pad'),
+      cardP2Pad: document.getElementById('card-p2-pad'),
       padStatus: document.getElementById('pad-status'),
+      padDevices: { p1: document.getElementById('pad-p1'), p2: document.getElementById('pad-p2') },
+      padIdentify: document.getElementById('pad-identify'),
       padMapNote: document.getElementById('pad-map-note'),
       padDeadzone: document.getElementById('pad-deadzone'),
       padSens: document.getElementById('pad-sens'),
       padLayout: document.getElementById('pad-layout'),
+      padPlayer: document.getElementById('pad-player'),
       padRumble: document.getElementById('pad-rumble'),
       padReset: document.getElementById('pad-reset'),
       padMenuLine: document.getElementById('pad-menu-line'),
@@ -9001,6 +9245,7 @@
     bind(window, 'mouseup', onMouseUp);
     bind(window, 'contextmenu', onContextMenu);
     bind(window, 'blur', onWindowBlur);
+    bind(window, 'focus', function () { padSys.blurred = false; });
     bind(window, 'resize', resizeCanvas);
     bind(window, 'gamepadconnected', onPadConnected);
     bind(window, 'gamepaddisconnected', onPadDisconnected);
@@ -9061,6 +9306,10 @@
     if (dom.padDeadzone) bind(dom.padDeadzone, 'change', function () { setPadConfig({ deadzone: Number(dom.padDeadzone.value) }); });
     if (dom.padSens) bind(dom.padSens, 'change', function () { setPadConfig({ curve: Number(dom.padSens.value) }); });
     if (dom.padLayout) bind(dom.padLayout, 'change', function () { setPadConfig({ layout: dom.padLayout.value }); });
+    bind(dom.padPlayer, 'change', function () { setPadConfig({ player: dom.padPlayer.value }); });
+    for (const role of ['p1', 'p2']) {
+      bind(dom.padDevices[role], 'change', function () { selectPadDevice(role, dom.padDevices[role].value); });
+    }
     if (dom.padRumble) bind(dom.padRumble, 'change', function () { setPadConfig({ rumble: !!dom.padRumble.checked }); });
     if (dom.padReset) bind(dom.padReset, 'click', function () { resetPadConfig(); });
     for (let k = 0; k < dom.keyBtns.length; k++) {

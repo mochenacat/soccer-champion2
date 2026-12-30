@@ -837,23 +837,43 @@ body.pad-mode kbd.pad-only { display: inline-block !important; }
 body.pad-mode span.pad-only { display: inline !important; }
 body.pad-mode .kb-only { display: none !important; }
 
+/* 连接时保留操作说明，把主要按钮放在同一屏。键鼠与手柄交替操作时保持布局稳定。 */
+.pen-strip-info .pad-brief { display: none; }
+body.pad-connected .pen-strip-info .pad-brief { display: block; }
+body.pad-connected .pen-strip-info .pad-brief + span,
+body.pad-connected #panel-menu .mode-card small,
+body.pad-connected #panel-menu .tip,
+body.pad-connected #panel-keys .lead { display: none; }
+body.pad-connected #panel-menu .mode-card { font-size: 0.82em; }
+body.pad-mode #card-solo-pad { white-space: pre-line; }
+body.pad-connected #panel-keys .keygroup[data-group] .keygroup-note { display: none; }
+body.pad-connected #panel-keys #pad-group {
+  padding: 0.65em 0.8em;
+  background: rgb(45 212 191 / 7%);
+  border-color: rgb(94 234 212 / 32%);
+}
+#panel-keys #pad-map-note { min-height: 0; margin: 0.35em 0 0.55em; color: #cbd5e1; font-size: 0.87em; }
+
 body.pad-mode .pad-focus {
   outline: 3px solid #fbbf24 !important;
   outline-offset: 3px;
+  scroll-margin-block: 8px;
   box-shadow: 0 0 0 5px rgb(251 191 36 / 26%), 0 0 18px rgb(251 191 36 / 42%);
 }
+body.pad-mode .skill-card.pad-focus { outline-offset: -3px; }
+body.pad-mode .pad-check:has(.pad-focus) { color: #fef9c3; }
 
 .pad-line {
-  margin: 0.35em auto 0;
-  max-width: 46em;
-  font-size: 0.72em;
+  margin: 0 auto 0.8em;
+  max-width: 60em;
+  font-size: 0.78em;
   line-height: 1.45;
   color: #a5f3fc;
 }
 
 .keygroup.padgroup { grid-column: 1 / -1; }
-.padgroup .keygroup-note { min-height: 0; margin-bottom: 0.35em; }
 .pad-badge {
+  overflow-wrap: anywhere;
   margin-left: 0.25em;
   padding: 0.08em 0.6em;
   font-size: 0.72em;
@@ -885,6 +905,12 @@ body.pad-mode .pad-focus {
   border-radius: 0.45em;
 }
 .pad-opts select:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
+.pad-opts select:disabled { opacity: 0.55; }
+#pad-identify { margin-left: auto; color: #99f6e4; font-size: 0.85em; font-weight: 500; }
+.pad-assign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55em 1.5em; margin-top: 0.55em; font-size: 1em; }
+.pad-assign strong { color: #93c5fd; margin-right: 0.35em; }
+.pad-assign label + label strong { color: #fca5a5; }
+.pad-assign select { flex: 1; min-width: 0; text-overflow: ellipsis; padding: 0.35em 0.5em; }
 .pad-check input { accent-color: #fbbf24; }
 
 /* ---------- 全屏 ---------- */
@@ -895,6 +921,7 @@ body.pad-mode .pad-focus {
 /* ---------- 小屏 / 窄屏适配 ---------- */
 
 @media (max-width: 760px) {
+  .pad-assign { grid-template-columns: 1fr; }
   .modes { grid-template-columns: 1fr; }
   .skill-head { flex-direction: column; align-items: flex-start; }
   .skill-grid { grid-template-columns: repeat(auto-fill, minmax(9.6em, 1fr)); max-height: 12em; }
