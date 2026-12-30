@@ -218,7 +218,7 @@
 
 ### 5. 基本技能：疾跑与滑铲（v2.2 加入，v3.0 改为不占携带位的基本技能）
 
-- **两个模式通用、不用携带**：疾跑 / 滑铲不再画在脚下，也不再占用原本的「技能条」；它们固定在 `skill` 键（默认单人 / P1 `L`、P2 `/`）上，普通模式与技能模式都能随时使用。冷却按阵营记在 `state.cd.basic[team]`（3.2 秒），由屏幕左下角（双人右下角为 P2）的冷却面板显示。
+- **两个模式通用、不用携带**：疾跑 / 滑铲固定在 `skill` 键（默认单人 / P1 `L`、P2 `/`）上，普通模式与技能模式都能随时使用。可用基本技能的球员脚下各有一条进度条，金色表示回充中，薄荷绿色表示就绪。左下角面板跟随当前主控（双人右下角为 P2）。
 - **只有真人操控的主控球员能触发**（单人模式是你的操控球员，双人模式是 P1 与 P2 各自的操控球员）；AI 球员、无人操控的队友、对手 AI 永远不会疾跑 / 滑铲。门将不能使用，点球大战中技能键无效；被沉默 / 眩晕 / 冰冻 / 滑铲中 / 冲撞中也不能使用。
 - **触发方式**：按一下技能键，方向取此刻的移动输入，没有输入则沿当前朝向；被魅惑时方向输入取反（见第 9 节）。
 - **持球 → 短距离疾跑**：0.36 秒内移动速度 ×1.68（带球时同样生效），无方向输入也会沿冲刺方向冲出；射门 / 传球后加速立即结束。**加速期间普通贴身抢断对它完全无效，只有滑铲能把它断下来**（被滑铲命中后加速状态立即结束）。
@@ -226,9 +226,9 @@
   - **命中判定只针对持球者**：每帧只检查「当前持球的那名对手」是否在滑铲范围内——未持球的球员（对手、队友、门将、幻影）即使就站在滑铲路线上也不会被铲中 / 眩晕 / 放倒；
   - **铲到持球者（禁区外）**：对手立刻**眩晕 0.95 秒**（无法移动、无法抢断 / 拿球，头顶转金星），并**直接完成抢断、球权归滑铲者**（统计 `slideSteals`，提示「滑铲抢断！」）；铲到人立即收腿，不进入倒地后摇；加速中的持球者也能被这样断下；
   - **铲到持球者（禁区内 = 犯规，v2.5）**：持球者正带球在**对方禁区**里被放铲铲倒时不算抢断——不夺走球权，被铲者倒地，裁判判罚点球并进入点球射门流程（见第 4 节「比赛中的点球判罚」）；黄牌圈 + 震屏 + 提示「犯规！」→ 裁判跑向犯规点鸣哨判罚并展示「犯规，点球」→ 进入点球画面；
-  - **单人征程的 AI 禁区放铲**：只有玩家带球进入对方禁区时，对方最近的非门将后卫才会按 55% 概率决定放铲（5 秒冷却），AI 依然不会疾跑 / 滑铲；
+  - **单人征程的 AI 禁区放铲**：只有玩家带球进入对方禁区时，对方最近的非门将后卫才会按 55% 概率决定放铲（5 秒冷却），放铲也会消耗该球员的基本技能；
   - **没铲到持球者**：滑行结束后自己**倒地后摇 0.62 秒**（期间无法移动、无法传球射门、无法再次使用技能），随后自动起身。
-- **冷却**：成功疾跑 / 滑铲后该阵营的基本技能冷却写为 3.2 秒（`BASIC_CD = SKILL_RECOVER`），整队共享、切人不刷新；冷却面板实时显示就绪 / 倒计时与进度条。
+- **冷却**：同一球员的疾跑 / 滑铲共用 3.2 秒冷却。换人后原球员继续回充，其他球员可独立施放。冷却加速增益仍对整队生效；冷却面板实时显示就绪 / 倒计时与进度条。
 - **技能特效**：
   - 疾跑：出发瞬间青色冲击环 + 12 条青白速度线，冲刺途中每 0.022 秒拖出 2 条速度线，并有两层青色残影；
   - 滑铲：出发喷 10 块泥土（方形像素泥块，带重力向后上方飞溅）+ 尘雾，滑行中持续扬起泥块；命中时在持球者脚下爆散 18 块泥块 + 黄色冲击环 + 震屏；滑空倒地时扬起尘雾；
@@ -259,10 +259,10 @@
 - **普通模式**：`state.skillMode = false`。独特技能键完全无效、场上不会出现冰墙 / 导弹 / 幻影等独特技能对象、冷却面板第二行显示「未携带 / 普通模式」；但**基本技能（疾跑 / 滑铲）照常可用**，其余玩法、操作、计分与原版一致。
 - **技能模式**：`state.skillMode = true`，`SKILLS` 表统一维护 16 个技能的 `id / name / icon / color / tag / cd / short / desc / limit`；`skillDefForTeam(team)` 按单人 / 双人 P1 / P2 取当前携带技能。
 - **基本技能与独特技能分离**：`trySkill(p, k, kind)` 以 `kind = 'basic' | 'special'` 区分——
-  - `basic`：始终可用（冷却为 `state.cd.basic[p.team]`，固定 `BASIC_CD = 3.2`）；持球 → 疾跑（`dashT`），无球 → 滑铲（`slideT`）。冷却在成功施放后写入，任何模式、任何阵营独立记。
+  - `basic`：始终可用（冷却为 `p.basicCd`，固定 `BASIC_CD = 3.2`）；持球 → 疾跑（`dashT`），无球 → 滑铲（`slideT`）。冷却在成功施放后写入，任何模式、任何阵营独立记。
   - `special`：仅在技能模式、且 `isHumanCtrlPlayer(p)` 为真时可用；冷却读 `state.cd.special[p.team]`，数值取携带技能的 `cd`。所有独特技能都是「成功施放才进冷却」，不再有需要二次按键的锚点类特例（v3.1 已删除回城锚点，新增一次性释放的时光停滞）。持有 / 状态类失败（无球放重炮、无敌人放雷霆、金身目标、时光停滞冷却中等）由 `cast*` 返回 `false`，不写冷却、不计入 `skillCasts`。
   - 公共前置：点球阶段 / 非 `play` 阶段 / 非活跃球员 / 门将 / 倒地 / 眩晕 / 滑铲 / 冰冻 / 疾跑 / 冲撞中均不可释放；被沉默（`silenceT > 0`）时提示「被沉默：无法使用技能」。
-- **按阵营冷却与面板**：`state.cd = { basic: [0, 0], special: [0, 0] }`；`stepMatch` 每帧递减；`clearCooldowns()` 在 `setupKickoff / startPenalty / startMatchPenalty` 等节点调用；切换主控、得分切前锋**不会**动冷却。`drawCooldownPanels` 在 `drawHud` 末尾调用：`cooldownPanelRect(team, right)` 计算面板矩形（左下主队、右下客队仅双人），`drawCooldownPanel` 绘制基本信息行与独特技能行（图标、名称、就绪闪烁 / 倒计时、进度条），并把面板矩形写进快照 `cdPanels[]` 供测试断言位置。
+- **冷却与面板**：基本技能读取球员的 `basicCd`，独特技能读取 `state.cd.special[team]`；`stepMatch` 每帧递减；`clearCooldowns()` 在 `setupKickoff / startPenalty / startMatchPenalty` 等节点调用；切换主控、得分切前锋**不会**动冷却。`drawCooldownPanels` 在 `drawHud` 末尾调用：`cooldownPanelRect(team, right)` 计算面板矩形（左下主队、右下客队仅双人），`drawCooldownPanel` 绘制基本信息行与独特技能行（图标、名称、就绪闪烁 / 倒计时、进度条），并把面板矩形写进快照 `cdPanels[]` 供测试断言位置。
 - **技能实现位置**（`game.js`「技能系统」段）：基本技能 `trySkill / updateSkills`；独特技能 `castWall / castGold / castMissile / activateClone / castFlash / castTimeStop / castFrost / castSilence / (camo 直接写 camoT) / castCharm / castThunder / castVortex / castMeteor / castSwap / castRam`；场地对象推进 `updateSkillWorld`（末尾调用 `updateOrbs` 推进增益球）；增益球 `spawnOrb / grantBuff / updateOrbs`；幻影管理 `spawnClone / deactivateClone / clearClones`；状态辅助 `isMainPlayer / frozenByStop / stunDur / buffTimeFor / applySlow / applyFreeze / applySilence / refreshCamoColors / forceDropBall / snapBallToOwner / enemyMainIdxFor / enemyMainFor`。
 - **玩家规模**：为容纳幻影，球员数组扩为 `TOTAL_PLAYERS = TEAM_SIZE + 4 = 14`；索引 10 / 11 为主队幻影（前锋型 / 中场型），12 / 13 为客队幻影，默认 `active = false`。所有遍历球员的循环（控制、AI、拿球、抢断、滑铲、传球、碰撞、渲染、快照、黑洞、雷霆、陨石等）都改为遍历 `TOTAL_PLAYERS` 并跳过 `!active`；幻影 `isClone = true`，`takeBall` 中幻影拿球不会改写 `state.controlIdx / controlIdx2`（真人主控不变）。
 - **重炮（`ball.powerStrike`）**：`shootBall(p, charge, targetY, errRad, powerStrike)` 在 `powerStrike` 为真时强制满蓄力、球速 ≥ 1060×1.12、散布 ×0.3，并置 `ball.powerStrike = true`；`stepBall` 里普通球员（含门将外的所有 `TOTAL_PLAYERS`）无法拿起重炮球（`if (ball.powerStrike && !p.isGK) continue;`）；碰到冰墙时直接击碎冰墙并继续飞行（`collideBallWalls`，`stats.wallBreaks++`）；门将扑救成功、传球、进球得分、开球摆位、速度降到 260 以下时自动清除该标记。`passBall` 也会清掉它。

@@ -227,7 +227,7 @@
   // ======================================================================
   // 技能模式：疾跑 / 滑铲是独立的基本技能（冷却 3.2 秒，所有模式可用）；
   // 这里的 SKILLS 是「独特技能」：赛前携带 1 个，只有主控球员可以释放。
-  // 冷却按阵营记在 state.cd 里：切换主控球员不会刷新冷却；AI 不会主动放独特技能。
+  // 基本技能按球员冷却，独特技能按阵营冷却：切换主控球员不会刷新冷却；AI 不会主动放独特技能。
   // ======================================================================
   const BASIC_CD = SKILL_RECOVER;      // 基本技能（疾跑 / 滑铲）冷却
   const SKILLS = [
@@ -542,8 +542,14 @@
     state.charges.special[team] = Math.max(0, c - 1);
     if (state.cd.special[team] <= 0 && state.charges.special[team] < mx) state.cd.special[team] = def.cd;
   }
+  function controlledPlayer(team) {
+    return players[team === 0 ? state.controlIdx : state.controlIdx2];
+  }
+  function basicProgress(p) {
+    return clamp(1 - p.basicCd / BASIC_CD, 0, 1);
+  }
   function clearCooldowns() {
-    state.cd.basic[0] = 0; state.cd.basic[1] = 0;
+    for (const p of players) p.basicCd = 0;
     for (let t = 0; t < 2; t++) {
       state.specialGap[t] = 0;
       const mx = maxChargesOfTeam(t);
@@ -555,7 +561,7 @@
   }
   function resetCd(team, kind) {
     if (team !== 0 && team !== 1) return;
-    if (kind === 'basic') state.cd.basic[team] = 0;
+    if (kind === 'basic') controlledPlayer(team).basicCd = 0;
     else { state.cd.special[team] = 0; state.specialGap[team] = 0; state.charges.special[team] = maxChargesOfTeam(team); }
   }
   function clearFieldSkills() {
@@ -696,8 +702,8 @@
     pendingPenalty: -1,         // 禁区内犯规判罚的待处理点球（被犯规球队下标；判罚衔接结束后进入点球流程）
     aiFoulPlan: -1,             // 单人模式 AI 本次禁区防守是否安排放铲（-1 未定，-2 不放铲，>=5 执行放铲的 AI 球员下标）
     aiFoulCd: 0,                // AI 禁区放铲冷却（秒）
-    // 冷却按阵营记录：切换主控球员不会刷新；[0] 主队 / P1，[1] 客队 / P2
-    cd: { basic: [0, 0], special: [0, 0] },
+    // 独特技能按阵营记录：切换主控球员不会刷新；[0] 主队 / P1，[1] 客队 / P2
+    cd: { special: [0, 0] },
     // 独特技能的储存次数（狂暴冲撞 / 空间闪现最多 2 次；其余技能 1 次）与释放最小间隔（闪现 1 秒）
     charges: { special: [1, 1] },
     specialGap: [0, 0],
@@ -761,7 +767,7 @@
       downT: 0, downDur: 0.62,
       kickT: 0, powerT: 0, gkSkill: 0.85,
       gkDecided: false,  // 本次射门门将是否已经做出「扑 / 站」判断（避免每帧重复猜）
-      skill: 1,          // 旧版每人技能槽（保留字段，现冷却统一由 state.cd 按阵营管理）
+      basicCd: 0,        // 此球员的疾跑与滑铲共用一个冷却（秒）
       dashT: 0, dashDirX: 1, dashDirY: 0, dashFx: 0,     // 持球加速计时 / 方向 / 尾迹生成节流
       slideT: 0, slideDirX: 1, slideDirY: 0, slideHit: false, slideFx: 0,  // 无球滑铲计时 / 方向 / 是否铲到 / 泥土节流
       stunT: 0,          // 被滑铲命中后的眩晕计时（不能行动）
@@ -2052,7 +2058,7 @@
       p.aiT = 0; p.markIdx = -1; p.kickT = 0; p.powerT = 0;
       p.diveState = 0; p.diveT = 0; p.downT = 0; p.diveDir = 0;
       p.gkDecided = false;
-      p.skill = 1; p.dashT = 0; p.dashFx = 0; p.slideT = 0; p.slideHit = false; p.slideFx = 0; p.stunT = 0;
+      p.basicCd = 0; p.dashT = 0; p.dashFx = 0; p.slideT = 0; p.slideHit = false; p.slideFx = 0; p.stunT = 0;
       p.dashDirX = p.dirX; p.dashDirY = p.dirY; p.slideDirX = p.dirX; p.slideDirY = p.dirY;
       p.ramT = 0; p.ramFx = 0; p.ramHitMask = 0; p.ramDirX = p.dirX; p.ramDirY = p.dirY;
       resetPlayerStatus(p);
@@ -2538,7 +2544,7 @@
     if (def.team) {
       // 冷却加速：立刻削减现有冷却 40%，并在持续时间内让冷却流逝速度 ×2
       state.buffCdT[p.team] = Math.max(state.buffCdT[p.team], dur);
-      state.cd.basic[p.team] *= 0.6;
+      for (const mate of players) if (mate.team === p.team) mate.basicCd *= 0.6;
       state.cd.special[p.team] *= 0.6;
     } else {
       p[def.field] = Math.max(p[def.field], dur);
@@ -3248,9 +3254,9 @@
   }
 
   // 玩家触发技能：
-  //  · kind === 'basic'：基本技能（持球疾跑 / 无球滑铲），任何模式都可用，冷却记在 state.cd.basic[team]
+  //  · kind === 'basic'：基本技能（持球疾跑 / 无球滑铲），任何模式都可用，冷却记在 controlledPlayer(team).basicCd
   //  · kind === 'special'：独特技能，仅技能模式且仅主控球员可释放，冷却记在 state.cd.special[team]
-  //  冷却按阵营记录，切换主控球员不会刷新；魅惑期间方向输入颠倒
+  //  切换主控球员不会刷新冷却；魅惑期间方向输入颠倒
   function trySkill(p, k, kind) {
     if (state.mode === 'penalty' || state.phase !== 'play') return false;
     const basic = kind === 'basic';
@@ -3276,7 +3282,7 @@
     }
 
     if (basic) {
-      if (state.cd.basic[p.team] > 0) return false;
+      if (p.basicCd > 0) return false;
       if (!hasDir) { ix = p.dirX; iy = p.dirY; }
       if (ball.owner === p) {
         // 持球：疾跑
@@ -3285,7 +3291,7 @@
         p.dirX = ix; p.dirY = iy;
         if (Math.abs(ix) > 0.15) p.face = ix > 0 ? 1 : -1;
         p.flash = 0.30;
-        state.cd.basic[p.team] = BASIC_CD;
+        p.basicCd = BASIC_CD;
         state.stats.dashes++; state.stats.skillCasts++;
         spawnDashBurst(p.x, p.y, ix, iy);
         playFx('dash');
@@ -3298,7 +3304,7 @@
       p.vx = ix * SLIDE_SPEED; p.vy = iy * SLIDE_SPEED;
       p.tackleCd = Math.max(p.tackleCd, SLIDE_TIME + 0.12);
       p.flash = 0.25;
-      state.cd.basic[p.team] = BASIC_CD;
+      p.basicCd = BASIC_CD;
       state.stats.slides++; state.stats.skillCasts++;
       playFx('slide');
       spawnSlideDirt(p, 10);
@@ -4494,7 +4500,7 @@
 
   // 单人征程：玩家带球杀入对方禁区时，对方后卫可能选择放铲（禁区内放铲 = 犯规 = 判点球）。
   // 只做「这一次进攻要不要铲」的决定，起铲后交给 updateSkills 统一推进位移与命中判定；
-  // AI 不使用技能条（skill 始终为 1），这只是禁区里的防守选择。
+  // 禁区放铲还受该后卫自身的基本技能冷却限制。
   function aiBoxFoulCheck(dt) {
     if (state.aiFoulCd > 0) state.aiFoulCd = Math.max(0, state.aiFoulCd - dt);
     const q = ball.owner;
@@ -4510,7 +4516,7 @@
         let best = -1, bestD = 1e9;
         for (let i = TEAM_N; i < TEAM_N + 4; i++) {
           const p = players[i];
-          if (p.stunT > 0 || p.downT > 0 || p.slideT > 0 || p.frozenT > 0 || p.silenceT > 0) continue;
+          if (p.basicCd > 0 || p.stunT > 0 || p.downT > 0 || p.slideT > 0 || p.frozenT > 0 || p.silenceT > 0) continue;
           const dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
           if (d2 < bestD) { bestD = d2; best = i; }
         }
@@ -4520,12 +4526,13 @@
     const plan = state.aiFoulPlan;
     if (plan < TEAM_N || plan >= TEAM_N + 4) return;
     const p = players[plan];
-    if (p.stunT > 0 || p.downT > 0 || p.slideT > 0 || p.frozenT > 0 || p.silenceT > 0 || ball.owner !== q) return;
+    if (p.basicCd > 0 || p.stunT > 0 || p.downT > 0 || p.slideT > 0 || p.frozenT > 0 || p.silenceT > 0 || ball.owner !== q) return;
     const dx = q.x - p.x, dy = q.y - p.y;
     const d2 = dx * dx + dy * dy;
     if (d2 > AI_BOX_FOUL_R * AI_BOX_FOUL_R) return;
     const d = Math.sqrt(d2) || 1;
     const ix = dx / d, iy = dy / d;
+    p.basicCd = BASIC_CD;
     p.slideT = SLIDE_TIME; p.slideDirX = ix; p.slideDirY = iy; p.slideHit = false; p.slideFx = 0;
     p.vx = ix * SLIDE_SPEED; p.vy = iy * SLIDE_SPEED;
     p.dirX = ix; p.dirY = iy;
@@ -4840,12 +4847,15 @@
   }
 
   function stepMatch(dt) {
-    // 冷却按阵营计时：基本技能统一 BASIC_CD；独特技能按双方各自携带技能表的 cd（普通模式不递减也无妨）
-    // 冷却缩短增益期间（buffCdT > 0）冷却以 2 倍速流逝
+    // 全队各自回充基本技能，切出主控后也继续计时
+    for (let i = 0; i < TOTAL_PLAYERS; i++) {
+      const p = players[i];
+      if (p.basicCd > 0) p.basicCd = Math.max(0, p.basicCd - dt * (state.buffCdT[p.team] > 0 ? 2 : 1));
+    }
+    // 独特技能同样享受阵营的冷却加速
     for (let t = 0; t < 2; t++) {
       if (state.buffCdT[t] > 0) state.buffCdT[t] = Math.max(0, state.buffCdT[t] - dt);
       const cdStep = dt * (state.buffCdT[t] > 0 ? 2 : 1);
-      if (state.cd.basic[t] > 0) state.cd.basic[t] = Math.max(0, state.cd.basic[t] - cdStep);
       if (state.specialGap[t] > 0) state.specialGap[t] = Math.max(0, state.specialGap[t] - dt);
       if (state.cd.special[t] > 0) {
         state.cd.special[t] = Math.max(0, state.cd.special[t] - cdStep);
@@ -6877,7 +6887,7 @@
 
   // 冷却面板：屏幕下方左右两侧（左下主队 / 单人 P1，右下双人 P2）
   // 每侧两行：基本技能（疾跑 / 滑铲，冷却 3.2 秒）与独特技能（赛前携带，技能模式才可用）
-  // 冷却按阵营记录在 state.cd 里，所以无论当前主控是谁，这里显示的都是该阵营的冷却
+  // 第一行跟随当前主控，第二行显示全队共享的独特技能
   function cooldownPanelRect(team, right) {
     const u = view.ui, w = view.cssW, h = view.cssH;
     const PW = 230 * u, PH = 78 * u;
@@ -6915,7 +6925,7 @@
       const isBasic = row === 0;
       const rx = x + 11 * u, ry = y + 24 * u + row * 26 * u;
       const iconW = 20 * u, iconH = 20 * u;
-      const cd = isBasic ? state.cd.basic[team] : state.cd.special[team];
+      const cd = isBasic ? controlledPlayer(team).basicCd : state.cd.special[team];
       const def = isBasic ? null : skillDefForTeam(team);
       const total = isBasic ? BASIC_CD : (def ? def.cd : 1);
       const maxCh = isBasic ? 1 : (def ? maxChargesOfTeam(team) : 1);
@@ -7284,6 +7294,19 @@
     }
   }
 
+  // 脚下的分段条不区分阵营或主控，避免迷彩期间泄露身份。
+  function drawBasicMeter(c, p) {
+    if (p.isGK || p.isClone || state.mode === 'penalty' || state.phase === 'goal' ||
+        (state.screen !== 'playing' && state.screen !== 'pause')) return;
+    const x = Math.round(p.x) - 14, y = Math.round(p.y) + 15;
+    c.fillStyle = 'rgba(5,20,32,.86)';
+    c.fillRect(x - 1, y - 1, 30, 6);
+    c.fillStyle = p.basicCd > 0 ? '#ffcb60' : '#93ffe0';
+    c.fillRect(x, y, Math.round(28 * basicProgress(p)), 4);
+    c.fillStyle = 'rgba(5,20,32,.60)';
+    for (let i = 7; i < 28; i += 7) c.fillRect(x + i, y, 1, 4);
+  }
+
   function drawPlayers(c) {
     const active = state.screen === 'playing' && state.phase !== 'goal';
     const cp = players[state.controlIdx];
@@ -7314,6 +7337,7 @@
       const p = players[drawOrder[n]];
       const isCtrl = p.i === state.controlIdx || (state.mode === 'versus' && p.i === state.controlIdx2);
       drawPlayerSprite(c, p, isCtrl, '');
+      drawBasicMeter(c, p);
     }
     if (active) {
       // 迷彩生效期间同样隐藏敌方主控头顶的角标（三角箭头），效果结束恢复
@@ -7911,6 +7935,7 @@
         drawMainHalo(c, p, p.charmT > 0 ? '#f472b6' : (p.team === 0 ? '#fde047' : '#67e8f9'));
       }
       drawPlayerSprite(c, p, isCtrl, '');
+      drawBasicMeter(c, p);
     }
     const cp = players[state.controlIdx];
     if (cp && cp.active && !haloHiddenForMain(cp)) drawControlArrow(c, cp, cp.charmT > 0 ? '#f472b6' : '#fde047', state.elapsed);
@@ -8732,7 +8757,8 @@
         hasBall: ball.owner === p,
         react: Math.round(p.reactT * 100) / 100,
         diveState: p.diveState, diveDir: p.diveDir, downT: Math.round(p.downT * 100) / 100,
-        skill: Math.round(p.skill * 1000) / 1000,
+        skill: Math.round(basicProgress(p) * 1000) / 1000,
+        basicCd: Math.round(p.basicCd * 100) / 100,
         dashT: Math.round(p.dashT * 100) / 100, slideT: Math.round(p.slideT * 100) / 100,
         stunT: Math.round(p.stunT * 100) / 100, slideHit: p.slideHit,
         slideDirX: Math.round(p.slideDirX * 100) / 100, slideDirY: Math.round(p.slideDirY * 100) / 100,
@@ -8826,7 +8852,7 @@
         return out;
       })(),
       cd: {
-        basic: [Math.round(state.cd.basic[0] * 100) / 100, Math.round(state.cd.basic[1] * 100) / 100],
+        basic: [Math.round(controlledPlayer(0).basicCd * 100) / 100, Math.round(controlledPlayer(1).basicCd * 100) / 100],
         special: [Math.round(state.cd.special[0] * 100) / 100, Math.round(state.cd.special[1] * 100) / 100],
       },
       basicCd: BASIC_CD,
@@ -9033,7 +9059,7 @@
     },
     setSkill: function (i, v) {
       if (i < 0 || i >= TEAM_SIZE) return;
-      players[i].skill = clamp(v, 0, 1);
+      players[i].basicCd = (1 - clamp(v, 0, 1)) * BASIC_CD;
     },
     // —— 技能模式测试钩子 ——
     setMode: function (on) { state.skillMode = !!on; refreshModeUI(); },
@@ -9058,7 +9084,7 @@
     },
     setCd: function (team, kind, v) {
       if (team !== 0 && team !== 1) return;
-      if (kind === 'basic') state.cd.basic[team] = Math.max(0, v || 0);
+      if (kind === 'basic') controlledPlayer(team).basicCd = Math.max(0, v || 0);
       else {
         state.cd.special[team] = Math.max(0, v || 0);
         if (!(v > 0)) { state.charges.special[team] = maxChargesOfTeam(team); state.specialGap[team] = 0; }
