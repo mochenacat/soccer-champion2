@@ -436,6 +436,26 @@
 
 ## 五、验证记录
 
+### 运行当前版本的自动化测试
+
+准备 Node.js 22.4+ 和 Chrome 或 Edge，在仓库根目录运行以下命令，无需安装 npm 包。
+
+```sh
+node --check game.js
+node tools/run-tests.cjs
+```
+
+测试入口会启动仅限本机访问的临时服务和独立的无头浏览器，依次执行技能冒烟、技能与比赛回归、模拟手柄回归。若未找到浏览器，请把环境变量 `CHROME_PATH` 设为浏览器可执行文件的完整路径。检查日志中的 `SMOKE`、`errors` 和两行 `TOTAL`，任一套件失败时命令返回非零退出码。下方各版本的命令和数字是历史记录。
+
+以 `main` 为目标分支的 PR 在创建、重新打开或收到新提交时会自动运行 [Game tests](.github/workflows/game-tests.yml)，结果显示在 PR 的 **Checks** 中。合并到 `main` 后不会重复运行。工作流合入默认分支后，也可在 **Actions → Game tests → Run workflow** 手动启动。
+
+在 GitHub Copilot 的 Agents 页面选择本仓库和下列助手，按需发起任务。
+
+- [pr-reviewer](.github/agents/pr-reviewer.agent.md) 示例指令「审查 PR #123，重点检查切换主控后技能冷却是否重置，给出复现步骤。」
+- [game-tester](.github/agents/game-tester.agent.md) 示例指令「在当前分支跑完整回归，列出每组通过数和失败原因，先不要改代码。」
+
+Copilot 的自动 PR 审查由仓库规则或个人设置触发，使用[项目审查指引](.github/copilot-instructions.md)。上述两个助手可单独选择。
+
 ### 1. 实现规范审查（`game_loop.py check`，九条规则）
 
 ```

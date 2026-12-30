@@ -4,9 +4,9 @@
 // 十字键、A / X / B / Y / Start 映射、B/X 射门布局切换、双人第二只手柄、
 // 菜单空间导航（焦点移动 / A 确认 / B 返回 / Start 暂停）、按键提示随设备切换、
 // 键盘 / 鼠标兼容、设置项持久化、震动回调、无脚本异常
-const { connect, waitFor } = require('./cdp.cjs');
+const { connect, waitFor, gameUrl } = require('./cdp.cjs');
 
-const URL = 'http://127.0.0.1:8765/index.html?t=' + Date.now();
+const URL = gameUrl();
 let cdp;
 let pass = 0, fail = 0;
 const failures = [];
@@ -92,7 +92,7 @@ async function startSolo(skillId, x, y) {
 }
 
 (async () => {
-  cdp = await connect(9222);
+  cdp = await connect();
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Runtime.enable');
   await cdp.send('Log.enable');
