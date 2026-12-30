@@ -14,58 +14,126 @@
     <div class="overlay" id="overlay">
       <!-- 主菜单 -->
       <section class="panel" id="panel-menu">
-        <p class="eyebrow">16 队锦标赛 · 本地双人 · 点球大战</p>
-        <h1>绿茵冠军路 <span class="ver">2</span></h1>
-        <p class="lead">像素绿茵 · 五人足球：带 <b>蓝鲸 FC</b> 从 16 强一路踢到决赛，或拉上朋友同屏对战、来一场点球对决。</p>
-        <p class="pad-line" id="pad-menu-line" role="status"></p>
-        <div class="modes">
-          <div class="mode-card">
-            <b>单人征程</b>
-            <p><span id="card-solo-keys" class="kb-only">W / S / A / D 移动 · J 传/切 · K 射门 · L 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-solo-pad"></span><br><small>双后卫 + 中场 + 前锋各司其职；按住射门键蓄力、松开射出，蓄力时按上/下选角度（不显示瞄准标记）；蓄满触发重炮特效。疾跑 / 滑铲是两个模式通用的基本技能（冷却 3.2 秒）：持球按技能键疾跑短距离加速、期间普通抢断无效；无球按技能键滑铲（只判定持球者，铲中令其眩晕并直接抢断，落空则自己倒地后摇；自家禁区放铲铲倒对方持球者 = 判点球）。技能模式再携带 1 个独特技能（共 16 种，只有主控球员能用、按阵营冷却、切换球员不刷新），按独特技能键释放；屏幕左下角显示己方两项技能的冷却（双人对战时右下角显示 P2）。每轮得分后主控自动切到最靠前的前锋；普通模式只有疾跑 / 滑铲，不启用独特技能。<b>v3.5</b>：狂暴冲撞与空间闪现每回合开始只默认存有 1 次，开始后才按冷却回充第 2 次（至多 2 次）；迷彩球衣生效期间除隐藏敌方主控光环外，同时隐藏其头顶角标。<br><b>v3.4</b>：迷彩球衣持续期间隐藏敌方主控球员的光环；引力黑洞在当前主控身前生成并持续 3.5 秒、继续追向最近敌人；狂暴冲撞与空间闪现都最多储存 2 次（冲撞可在冲撞中直接连放、二连距离 80%；闪现两次释放间隔至少 1 秒）；魅惑持续 3 秒且对方切换主控时延续剩余时间；金身持续 2.5 秒。<br><b>v3.3</b>：技能模式每 10~20 秒刷新增益球（场上最多 2 颗，像素风缩小的球体，靠近自动拾取，随机获得移速 / 射门力量 / 射门精度 / 技能冷却缩短 / 传球不被断 / 护球稳定等 8 种增益，统一持续 5 秒，拾取有提示与状态栏倒计时）；乾坤换位后对方主控减速 45% 持续 3 秒；天降陨石留下 3 秒区域每秒眩晕敌人；迷彩持续 5 秒且传球不打断；制导导弹命中范围爆炸击退眩晕；冰墙可放门前或身前、我方穿过、重炮可击碎；引力黑洞中速追踪最近敌人；幻影移速 +12% 且对队友传球响应更灵敏。此前调整保留：主控贴地光环、时光停滞（4 秒暗屏仅主控与门将可动）、金身全队 +25% 加速、冰墙 3 秒、霜冻跟随、幻影首接解锁重炮、迷彩传球不解除、乌龙球判定与门将慢球出击</small></p>
+        <header class="match-banner">
+          <svg class="stadium" viewBox="0 0 1000 184" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="night" x2="1" y2=".4">
+                <stop stop-color="#061b32"/><stop offset=".55" stop-color="#0c4262"/><stop offset="1" stop-color="#149994"/>
+              </linearGradient>
+              <linearGradient id="haze">
+                <stop stop-color="#061b32"/><stop offset="1" stop-color="#061b32" stop-opacity="0"/>
+              </linearGradient>
+              <pattern id="fans" width="36" height="15" patternUnits="userSpaceOnUse">
+                <rect width="36" height="15" fill="#143754"/>
+                <path fill="#2486a1" d="M2 4h5v4H2zM12 9h6v4h-6zM27 3h4v4h-4z"/>
+                <path fill="#fff6be" d="M9 3h3v2H9zM23 11h4v2h-4z"/>
+              </pattern>
+              <pattern id="lamps" width="9" height="9" patternUnits="userSpaceOnUse">
+                <rect width="7" height="7" fill="#f2ffec"/>
+              </pattern>
+              <g id="tower">
+                <path fill="#96f4e7" opacity=".21" d="M0 0l-65 120h197L54 0z"/>
+                <path fill="#174968" d="M24 0h7v100h-7z"/>
+                <rect width="54" height="27" fill="url(#lamps)" stroke="#a4fff1" stroke-width="4"/>
+              </g>
+              <clipPath id="leather"><circle r="71"/></clipPath>
+            </defs>
+            <path fill="url(#night)" d="M0 0h1000v184H0z"/>
+            <path fill="#55ddd0" opacity=".16" d="M615 0h99L421 184h-96zM743 0h17L477 184h-25zM952 0h28L700 184h-30z"/>
+            <use href="#tower" transform="translate(570 43) rotate(-12) scale(.73)"/>
+            <use href="#tower" transform="translate(932 10) rotate(13)"/>
+            <path fill="url(#fans)" stroke="#78ebee" stroke-width="3" d="M0 39Q570 176 1002 67v122H0Z"/>
+            <path fill="#088973" d="M0 142Q510 175 1000 122v62H0z"/>
+            <path fill="#28b691" d="M642 151l36-2-85 35h-70zM806 139l45-4 106 49h-89z"/>
+            <path fill="none" stroke="#baffa2" stroke-width="2" d="M439 176L1000 133m-363 51 63-30 170-10 123 40"/>
+            <path fill="url(#haze)" d="M0 0h675v184H0z"/>
+            <path fill="#4fffd3" d="M399 151l364-88 35 69-181 45 58-24-146 21 137-44z"/>
+            <path fill="#ffce49" d="M472 111l278-85 24 80-233 40 66-31z"/>
+            <path fill="#fffada" d="M578 99l171-61 7 40-136 27 55-24z"/>
+            <g transform="translate(792 86) rotate(-18)">
+              <circle r="76" fill="#0a2741"/>
+              <g clip-path="url(#leather)">
+                <circle r="71" fill="#fffdec"/>
+                <path fill="#b7dedc" d="M-82 11Q0 95 71-47V74H-82z"/>
+                <path fill="#69bfc6" d="M-51 58Q60 70 68-36L86 65 0 90Z"/>
+                <path stroke="#0a2741" stroke-width="4" fill="none" d="M-80-20L-46-8-16-15-8-48-31-76M-51-8L-49 36-12 52 2 71M-12 52L1 14 31-6 55 6 71-8M55 6L40 45 53 59M8-51L48-55 68-34M31-6L48-55"/>
+                <path fill="#0a2741" d="M-21-19L2-31 26-9 11 17-19 11zM-74-27L-46-35-33-8-54 9-78-6zM-31-75L1-89 18-56-8-44-31-55zM42-56L60-62 80-33 60-22 42-35zM35 27L59 3 85 22 69 59 45 54zM-47 36L-16 32-1 55-19 78-50 64Z"/>
+              </g>
+            </g>
+            <path fill="#ffda54" d="M882 27l10-17 8 4-11 15zM510 73l-16-7 3-7 15 8zM906 147l13 6-4 8-14-7z"/>
+            <path fill="#ecfff9" d="M633 21h12v5h-12zM699 161h7v7h-7zM870 79h19v4h-19zM535 152h10v6h-10z"/>
+          </svg>
+          <div class="banner-copy">
+            <p>5 V 5　/　像素足球</p>
+            <h1>绿茵冠军路 <em>2</em></h1>
+            <div>带领蓝鲸 FC 从 16 强踢到决赛</div>
           </div>
-          <div class="mode-card">
-            <b>双人对战</b>
-            <p><span id="card-p1-keys" class="kb-only">P1 W / S / A / D 移动 · G 传/切 · H 射门 · J 加速/滑铲 · U 独特技能</span><span class="pad-only" id="card-p1-pad"></span><br><span id="card-p2-keys" class="kb-only">P2 ↑ / ↓ / ← / → 移动 · , 传/切 · . 射门 · / 加速/滑铲 · ; 独特技能</span><span class="pad-only" id="card-p2-pad"></span><br><small>可在「按键设置」中分别选择 P1 和 P2 的手柄或使用键鼠。技能模式下两队的冷却面板分别在左下和右下。开球权轮流，平局可选点球大战或金球制胜。</small></p>
+        </header>
+        <div class="menu-body">
+          <div class="modes">
+            <article class="mode-card">
+              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>单人征程</h2>
+              <p><span id="card-solo-keys" class="kb-only"></span><span class="pad-only" id="card-solo-pad"></span><span class="kb-only"><br>按住射门蓄力，调整方向后松开。</span></p>
+              <div class="diff" id="diff-menu-row">
+                <span class="diff-label">难度</span>
+                <button class="diff-btn" data-diff="easy" type="button">轻松</button>
+                <button class="diff-btn" data-diff="normal" type="button">标准</button>
+                <button class="diff-btn" data-diff="hard" type="button">挑战</button>
+                <span class="diff-desc" id="diff-desc"></span>
+              </div>
+            </article>
+            <article class="mode-card">
+              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3.5"/><circle cx="17" cy="8" r="3"/><path d="M2 21v-2a6 6 0 1 1 12 0v2m2-7a5 5 0 0 1 6 5v2"/></svg>同屏双人</h2>
+              <p><span id="card-p1-keys" class="kb-only"></span><span class="pad-only" id="card-p1-pad"></span><br><span id="card-p2-keys" class="kb-only"></span><span class="pad-only" id="card-p2-pad"></span></p>
+              <div class="diff" id="time-menu-row">
+                <span class="diff-label">时长</span>
+                <button class="time-btn" data-time="60" type="button">60 秒</button>
+                <button class="time-btn" data-time="90" type="button">90 秒</button>
+                <button class="time-btn" data-time="120" type="button">120 秒</button>
+                <span class="diff-desc" id="time-desc"></span>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="pen-strip">
-          <div class="pen-strip-info">
-            <b>点球大战</b>
-            <span class="pad-brief">单人守门拦下 3 球即胜。双人先罚 5 球再换边。轻按射门键助跑，触球时上下定向，守门时按方向和传球键扑救。</span>
-            <span>单人守门挑战：你只当门将扑 AI 踢出的点球（阻止 3 球即胜）；双人点球大战与平局后的点球大战都是<b>踢五防五</b>——先罚方连罚 5 球（对方守 5 球），再换对方连罚 5 球，5 : 5 才进入突然死亡。射门只用一个键——按一下射手就从远处助跑冲上来，不用选力度，触球瞬间按上/下定方向（隐藏瞄准提示）。平局后单人点球大战你先罚 5 球（AI 守门）再守 5 球（AI 主罚）。比赛中带球进禁区被铲倒也会判点球（点球球速固定 1220，对方门将 AI 会按来球起跳或站定）</span>
+          <div class="pen-strip">
+            <div class="pen-strip-info">
+              <b>点球大战</b>
+              <span>单人扑出 3 球获胜，双人各踢 5 球。轻按射门，触球时上下选角。</span>
+            </div>
+            <div class="pen-strip-actions">
+              <button class="btn" id="btn-pen-solo" type="button">单人守门</button>
+              <button class="btn" id="btn-pen-duel" type="button">双人点球</button>
+            </div>
           </div>
-          <div class="pen-strip-actions">
-            <button class="btn small" id="btn-pen-solo" type="button">单人 · 守门扑救</button>
-            <button class="btn small" id="btn-pen-duel" type="button">双人 · 射手 vs 门将</button>
+          <div class="actions">
+            <button class="btn primary" id="btn-start" type="button">开始征程 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
+            <button class="btn" id="btn-versus" type="button">双人对战</button>
+            <button class="btn" id="btn-keys" type="button">按键设置</button>
+            <button class="btn" id="btn-sound" type="button">声音设置</button>
           </div>
+          <p class="pad-line" id="pad-menu-line" role="status"></p>
         </div>
-        <div class="diff" id="diff-menu-row">
-          <span class="diff-label">单人难度</span>
-          <button class="diff-btn" data-diff="easy" type="button">轻松</button>
-          <button class="diff-btn" data-diff="normal" type="button">标准</button>
-          <button class="diff-btn" data-diff="hard" type="button">挑战</button>
-          <span class="diff-desc" id="diff-desc">对手慢半拍、门将反应迟钝，射门更有力，适合刚上手</span>
+      </section>
+
+      <section class="panel hidden" id="panel-sound" aria-labelledby="sound-title">
+        <p class="eyebrow">球场设置</p>
+        <h2 id="sound-title">声音设置</h2>
+        <div class="mixer">
+          <label for="sound-volume">音效音量 <output id="volume-label" for="sound-volume"></output></label>
+          <input type="range" id="sound-volume" min="0" max="100">
+          <label>全部静音 <input type="checkbox" id="sound-mute"></label>
+          <label>界面按键音 <input type="checkbox" id="sound-ui"></label>
         </div>
-        <div class="diff" id="time-menu-row">
-          <span class="diff-label">双人时长</span>
-          <button class="time-btn" data-time="60" type="button">60 秒</button>
-          <button class="time-btn" data-time="90" type="button">90 秒</button>
-          <button class="time-btn" data-time="120" type="button">120 秒</button>
-          <span class="diff-desc" id="time-desc">标准局：推荐，攻守都有余地</span>
-        </div>
+        <p class="lead" id="sound-note"></p>
         <div class="actions">
-          <button class="btn primary" id="btn-start" type="button">开始征程 <kbd class="kb-only">Enter</kbd><kbd class="pad-only" data-pad="confirm">A</kbd></button>
-          <button class="btn" id="btn-versus" type="button">双人对战</button>
-          <button class="btn ghost" id="btn-keys" type="button">按键设置</button>
+          <button class="btn" id="sound-preview" type="button">试听射门</button>
+          <button class="btn primary" id="sound-back" type="button">完成并返回</button>
         </div>
-        <p class="tip">单人：16 强 → 8 强 → 半决赛 → 决赛，赢球赚金币，6 项强化各 4 级；平局可选「点球大战」或「金球制胜」。双人：60 / 90 / 120 秒，平局同样二选一。点球大战都是踢五防五：先罚方连罚 5 球、再换对方连罚 5 球（不再一人一个轮流罚），5 : 5 才进入突然死亡；按一下射门键，射手从远处助跑冲上来，力度固定不用蓄力，触球瞬间按上/下定方向（不显示瞄准提示）。点击「开始征程」或「双人对战」后先进入<b>赛前设置</b>：可选<b>普通模式</b>或<b>技能模式</b>。<b>疾跑 / 滑铲是基本技能</b>（持球按技能键疾跑、无球按技能键滑铲，冷却 3.2 秒，两种模式都能用）；<b>技能模式</b>下再为每队主控从 16 个独特技能中携带 1 个（按独特技能键释放，冷却按阵营记，只有主控球员能放，AI 不主动放，切换主控不刷新冷却）。屏幕<b>下方左右两边</b>分别显示双方冷却：左下单人 / P1，右下双人 P2（基本技能 + 独特技能各一条，含图标、名称、剩余秒数与回充进度）。带球进对方禁区被放铲铲倒、或在自家禁区铲倒对方持球者都会判罚点球：禁区犯规先由裁判鸣哨判罚并提示「犯规，点球」，被犯规一方主罚一脚（球速固定 1220），单人征程你主罚时对方门将是 AI（按难度读方向起跳 / 站定；慢速球被挡到会直接没收，高速球一律扑出），罚进后比分 +1 并由失球方开球，被扑出则比赛继续；每轮得分后（无论哪方得分）主控都会自动切到当前站位最靠前的前锋。<br><span class="kb-only"><kbd>Esc</kbd> 暂停 · <kbd>R</kbd> 重开 · <kbd>空格</kbd> 点球扑救 · 暂停 / 全屏可在「按键设置」中改绑。 </span>在「按键设置」的手柄区可调整死区、灵敏度、按键布局、双人分工和震动反馈。</p>
       </section>
 
       <!-- 赛前设置：普通模式 / 技能模式 与携带技能 -->
       <section class="panel hidden" id="panel-setup">
         <p class="eyebrow" id="setup-eyebrow">单人征程 · 赛前设置</p>
         <h2>选择比赛模式</h2>
-        <p class="lead">疾跑 / 滑铲是基本技能，两种模式都能用；技能模式下每队再携带 1 个独特技能，只有主控球员能释放。</p>
         <div class="mode-row" id="mode-row">
           <span class="diff-label">比赛模式</span>
           <button class="mode-btn" id="btn-mode-normal" type="button" aria-pressed="false">普通模式</button>
@@ -74,7 +142,7 @@
         </div>
         <div class="skill-box" id="skill-box">
           <div class="skill-head">
-            <span class="skill-title">携带独特技能 <em>技能模式：每队携带 1 个独特技能（双人对战 P1 / P2 分别选择，只有主控球员能释放）</em></span>
+            <span class="skill-title">携带独特技能 <em>双人对战可分别为 P1 和 P2 选技能</em></span>
             <div class="skill-targets" id="skill-targets">
               <button class="target-btn hidden" type="button" data-target="0" aria-pressed="true">单人</button>
               <button class="target-btn" type="button" data-target="1" aria-pressed="false">双人 P1</button>
@@ -107,6 +175,7 @@
           <button class="btn primary" id="btn-resume" type="button">继续比赛 <kbd class="kb-only">Esc</kbd><kbd class="pad-only" data-pad="pause">Start</kbd></button>
           <button class="btn" id="btn-restart" type="button">重开本场 <kbd class="kb-only">R</kbd></button>
           <button class="btn ghost" id="btn-quit" type="button">返回主菜单</button>
+          <button class="btn" id="btn-pause-sound" type="button">声音设置</button>
         </div>
       </section>
 
