@@ -70,8 +70,15 @@ async function checkPads(pads, ms = 32) {
   await setPads(pads); await adv(ms);
   return snap();
 }
-async function connectEvent() { await ev('window.dispatchEvent(new Event("gamepadconnected")); 1'); }
-async function disconnectEvent() { await ev('window.dispatchEvent(new Event("gamepaddisconnected")); 1'); }
+async function padEvent(type, index) {
+  await ev(`(function () {
+    const gp = window.__testPads.find(p => p.index === ${index});
+    if (!gp) throw new Error('找不到模拟手柄 #${index}');
+    const event = new Event(${JSON.stringify(type)});
+    event.gamepad = { ...gp, connected: event.type === 'gamepadconnected' };
+    window.dispatchEvent(event);
+  })()`);
+}
 const PAD0 = 'Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)';
 const PAD1 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)';
 async function onePad(axes, buttons) {
@@ -123,7 +130,7 @@ async function startSolo(skillId, x, y) {
   // ====================================================================
   console.log('== B. 连接 / 断开检测 ==');
   await onePad([0, 0], []);
-  await connectEvent();
+  await padEvent('gamepadconnected', 0);
   await adv(32);
   s = await snap();
   ok(s.pad.connected.length === 1 && s.pad.connected[0].index === 0, 'gamepadconnected 后识别到手柄', s.pad.connected);
@@ -140,8 +147,8 @@ async function startSolo(skillId, x, y) {
   await onePad([0, 0], []);
   await adv(32);
   // 断开
+  await padEvent('gamepaddisconnected', 0);
   await setPads([]);
-  await disconnectEvent();
   await adv(32);
   s = await snap();
   ok(s.pad.connected.length === 0 && s.pad.slots[0] === null && s.pad.slots[1] === null, '断开后清空连接与槽位', { conn: s.pad.connected, slots: s.pad.slots });
@@ -162,8 +169,8 @@ async function startSolo(skillId, x, y) {
 
   // ====================================================================
   console.log('== C. 死区 / 灵敏度 / 摇杆速度 ==');
-  await ev('window.dispatchEvent(new Event("gamepadconnected")); 1');
   await onePad([0, 0], []);
+  await padEvent('gamepadconnected', 0);
   await adv(32);
   await startSolo('wall', 500, 460);
   // 死区内推杆不移动
@@ -336,6 +343,29 @@ async function startSolo(skillId, x, y) {
   await adv(96);
   s = await snap();
   ok(s.charging === false && s.ball.owner !== 0 && s.ball.isShot === true, '松开 X 射出（离开脚下并标记射门）', { owner: s.ball.owner, isShot: s.ball.isShot });
+
+  // 蓄力时面朝上，松键这一帧才改方向，确保水平推杆不会沿用球员的旧朝向。
+  for (const aim of [
+    { name: '浅斜推杆连续瞄准', axes: shallow, y: 1 / Math.sqrt(10) },
+    { name: '水平推杆打中路', axes: [1, 0], y: 0 },
+    { name: '十字键右上打上角', axes: shallow, buttons: [12, 15], y: -1 },
+    { name: '键盘右下打下角', axes: shallow, keys: ['KeyD', 'KeyS'], y: 1 },
+  ]) {
+    await startSolo('wall', 1250, 450);
+    await ev('window.__debug.giveTo(0); window.__debug.setStatus(0, "bAccT", 3)');
+    await onePad([0, -1], [2]); await adv(160);
+    const charged = (await snap()).charging;
+    for (const key of aim.keys || []) await keyDown(key);
+    await onePad(aim.axes, aim.buttons); await adv(32);
+    for (const key of aim.keys || []) await keyUp(key);
+    const { ball, world } = await snap();
+    // 根据实际出脚速度推算过门线的位置。近距离配合精准瞄射，将随机散布限制在容差内。
+    const crossY = ball.y + (world.field.x + world.field.w - ball.x) * ball.vy / ball.vx;
+    const targetY = world.cy + aim.y * (world.goalHalf - 16);
+    ok(charged && ball.isShot && ball.vx > 0 && Math.abs(crossY - targetY) < 7,
+      aim.name, { charged, crossY, targetY, ball });
+  }
+  await onePad(); await adv(32);
   // 快速点按 X 也能出脚（tap 路径）
   await startSolo('wall', 500, 460);
   await onePad([0, 0], []);
@@ -432,7 +462,7 @@ async function startSolo(skillId, x, y) {
   // ====================================================================
   console.log('== F. 双人：第二只手柄控制 P2，与 P1 / 键盘互不干扰 ==');
   await setPads([{ index: 0, id: PAD0 }, { index: 1, id: PAD1 }]);
-  await ev('window.dispatchEvent(new Event("gamepadconnected")); 1');
+  await padEvent('gamepadconnected', 1);
   await adv(32);
   s = await snap();
   ok(s.pad.slots[0] === 0 && s.pad.slots[1] === 1 && s.pad.connected.length === 2, '两只手柄分配到槽位 0 / 1', s.pad.slots);
@@ -475,7 +505,8 @@ async function startSolo(skillId, x, y) {
   const initialCharge = (await snap()).charge2;
   await keyDown('KeyD');
   const startX = (await snap()).players[0].x;
-  await setPads([heldP2]); await disconnectEvent(); await adv(170);
+  await padEvent('gamepaddisconnected', 0);
+  await setPads([heldP2]); await adv(170);
   s = await snap();
   ok(s.pad.slots[0] === null && s.pad.slots[1] === 1 && initialCharge > 0 && s.charge2 > initialCharge,
     '拔掉 P1 时 P2 保持原槽位与射门蓄力', [s.pad.slots, initialCharge, s.charge2]);
@@ -502,6 +533,18 @@ async function startSolo(skillId, x, y) {
   ok(s.ball.owner === 0 && !s.ball.isShot, '重连后首次松开 X 不会误射');
   s = await checkPads([autoP2, { ...autoP1, buttons: [2] }], 120);
   ok(s.charging && s.charge > 0, '重连后松开再按 X 能正常蓄力');
+
+  // 两次轮询之间复用原编号和型号，设备列表从未出现空位，只能通过断开事件识别重连。
+  await padEvent('gamepaddisconnected', autoP1.index);
+  await setPads([autoP2, { ...autoP1, buttons: [2, 9] }]);
+  await padEvent('gamepadconnected', autoP1.index);
+  await adv(120);
+  s = await snap();
+  ok(s.screen === 'playing' && !s.charging && s.charge === 0 && s.ball.owner === 0 && s.pad.slots.join() === '3,0',
+    '同编号快速重连取消原蓄力，按住 X 和 Start 不会误暂停或重新蓄力', [s.screen, s.charge, s.pad.slots]);
+  s = await checkPads([autoP2, autoP1]);
+  ok(s.screen === 'playing' && s.ball.owner === 0 && !s.ball.isShot, '同编号重连后松开 X 和 Start 不会误射');
+
   await checkPads([autoP2]);
   s = await checkPads([autoP2, { ...autoP1, buttons: [9] }], 120);
   ok(s.screen === 'playing' && !s.charging, '自动分配的 P1 按住 Start 重连不会暂停');
@@ -729,6 +772,8 @@ async function startSolo(skillId, x, y) {
   await menuTap(0); await menuTap(0);
   s = await snap();
   ok(s.pad.slots.every(i => i === null) && s.pad.navFocus === 'pad-p2', '两位玩家都切换到仅键鼠后仍可在设置页使用手柄');
+  ok(await ev('document.getElementById("pad-map-note").textContent.includes("A 切换选项，B 返回")'),
+    '两人均选仅键鼠后仍提示如何用当前手柄退出设置');
   await menuTap(0); await menuTap(14); await menuTap(0);
   s = await snap();
   ok(s.pad.cfg.p1 === 'auto' && s.pad.cfg.p2 === 'auto' && s.pad.slots[0] === 0, '用手柄重新开启自动分配', s.pad.cfg);
@@ -963,6 +1008,26 @@ async function startSolo(skillId, x, y) {
     '未知非标准手柄允许手动指定，自动优先顺序暂不可用', s.pad.slots);
   await ev('document.getElementById("pad-reset").click()');
   const xb = { index: 0, id: PAD0 }, spare = { index: 1, id: '8BitDo Gamepad' }, ps = { index: 3, id: PAD1 };
+  await checkPads([xb, ps]);
+  await choosePad('p1', 0); await choosePad('p2', 3);
+  await checkPads([{ ...xb, buttons: [3] }, ps]);
+  await checkPads([xb, ps]);
+  const unassigned = await choosePad('p1', 'none');
+  s = await checkPads([{ ...xb, buttons: [12] }, ps]);
+  ok(s.pad.slots.join() === ',3' && s.pad.navFocus !== unassigned.pad.navFocus && s.pad.labels.confirm === 'A' &&
+    await ev(`document.getElementById('pad-map-note').textContent.includes('A 切换选项，B 返回') &&
+      document.querySelector('kbd[data-pad="back"]').textContent === 'B' &&
+      document.getElementById('pad-layout').selectedOptions[0].textContent.includes('X 射门')`),
+    'Xbox 切到仅键鼠后仍能导航，设置页继续显示 Xbox 提示和布局', s.pad);
+  await checkPads([xb, ps]);
+  s = await checkPads([xb, { ...ps, buttons: [13] }]);
+  ok(s.pad.slots.join() === ',3' && s.pad.labels.confirm === '×' &&
+    await ev(`document.getElementById('pad-map-note').textContent.includes('× 切换选项，○ 返回') &&
+      document.querySelector('kbd[data-pad="back"]').textContent === '○' &&
+      document.getElementById('pad-layout').selectedOptions[0].textContent.includes('□ 射门')`),
+    '已分配的 PlayStation 接手导航时同步切换提示和布局', s.pad);
+  await checkPads([xb, ps]);
+  await ev('document.getElementById("pad-reset").click()');
   await checkPads([xb, spare, ps]);
   await choosePad('p2', 0);
   s = await choosePad('p1', 3);

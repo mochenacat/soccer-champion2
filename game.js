@@ -1082,7 +1082,7 @@
     mode: 'keyboard',           // 最近使用的输入设备（控制 DOM 按键提示切换）
     menuSlot: 0,
     soloSlot: 0,
-    editing: null,              // 用手柄取消自身分配后，仍可操作当前设置页
+    editing: null,              // 最近操作设置页的设备编号，取消比赛分配后仍可导航
     slotUse: ['keyboard', 'keyboard'], // 每个槽位最近一次输入来自键盘还是手柄（控制 HUD 提示切换）
     gps: {},                    // 本次轮询到的原始手柄对象（按 index）
     st: {},                     // 每个手柄的上一帧状态（边沿检测）
@@ -1098,10 +1098,12 @@
   }
 
   function padLabelSet(slot) {
-    const gp = padSys.gps[padSys.slots[slot]];
+    // 菜单提示跟随实际操作设备；比赛 HUD 显式传入槽位，始终按球员分配显示。
+    const menuIndex = state.screen === 'keys' && padSys.editing !== null ? padSys.editing : padSys.slots[padSys.menuSlot];
+    const gp = padSys.gps[slot === undefined ? menuIndex : padSys.slots[slot]];
     return gp && /DualShock|DualSense|PlayStation|\b054c\b/i.test(gp.id) ? PS_LABELS : PAD_LABELS;
   }
-  function padLabels(slot = padSys.menuSlot) { return padLabelSet(slot)[padSys.cfg.layout]; }
+  function padLabels(slot) { return padLabelSet(slot)[padSys.cfg.layout]; }
   function padShortName(id) {
     let s = String(id || '手柄');
     s = s.replace(/\(STANDARD GAMEPAD.*$/i, '').replace(/\(Vendor:.*$/i, '').trim();
@@ -1187,12 +1189,13 @@
   }
   function markPadUse(si, menu) {
     padSys.slotUse[si] = 'pad';
-    if (state.screen === 'keys') {
+    const editorChanged = state.screen === 'keys' && padSys.editing !== padSys.slots[si];
+    if (editorChanged) {
       if (padSys.editing !== null && !padSys.slots.includes(padSys.editing)) delete padSys.st[padSys.editing];
       padSys.editing = padSys.slots[si];
     }
     const chooseSolo = autoPads() && (state.screen === 'menu' || (state.screen === 'setup' && state.setupKind === 'solo'));
-    if (menu && (padSys.menuSlot !== si || (chooseSolo && padSys.soloSlot !== si))) {
+    if (menu && (editorChanged || padSys.menuSlot !== si || (chooseSolo && padSys.soloSlot !== si))) {
       padSys.menuSlot = si;
       if (chooseSolo) padSys.soloSlot = si;
       refreshPadUI();
@@ -8109,7 +8112,7 @@
     if (!dom) return;
     const cfg = padSys.cfg, conn = padSys.connected;
     document.body.classList.toggle('pad-connected', conn.length > 0);
-    const m = padLabels(), layouts = padLabelSet(padSys.menuSlot);
+    const layouts = padLabelSet(), m = layouts[cfg.layout];
     const parts = [];
     for (const player of ['p1', 'p2']) {
       const slot = padSlot(player);
@@ -8135,7 +8138,7 @@
     for (const role of ['p1', 'p2']) refreshPadSelect(role);
     dom.padPlayer.disabled = !autoPads();
     dom.padMapNote.textContent = (autoPads() ? '双方自动时，单人跟随开赛手柄。' : '手动分配时，单人使用 P1 设置。指定手柄离线时保留位置。') +
-      (active ? '摇杆移动焦点，' + m.confirm + ' 切换选项，' + m.back + ' 返回。' : '连接后按一下手柄按键，未自动识别的设备可在上方选择。');
+      (active || padSys.editing !== null ? '摇杆移动焦点，' + m.confirm + ' 切换选项，' + m.back + ' 返回。' : '连接后按一下手柄按键，未自动识别的设备可在上方选择。');
     dom.padDeadzone.value = String(cfg.deadzone);
     dom.padSens.value = String(cfg.curve);
     for (const option of dom.padLayout.options) {
