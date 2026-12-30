@@ -7144,7 +7144,7 @@
 
   // 脚下的分段条不区分阵营或主控，避免迷彩期间泄露身份。
   function drawBasicMeter(c, p) {
-    if (p.isGK || state.mode === 'penalty' || state.phase === 'goal' ||
+    if (p.isGK || p.isClone || state.mode === 'penalty' || state.phase === 'goal' ||
         (state.screen !== 'playing' && state.screen !== 'pause')) return;
     const x = Math.round(p.x) - 14, y = Math.round(p.y) + 15;
     c.fillStyle = 'rgba(5,20,32,.86)';

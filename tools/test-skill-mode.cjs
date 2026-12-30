@@ -198,6 +198,41 @@ async function setupTarget(i, x, y, stunned) {
   s = await snap();
   ok(s.players.every(p => p.basicCd === 0 && p.skill === 1), '重置冷却时所有球员就绪');
 
+  // 单人禁区防守还有全队 5 秒的放铲间隔。aiFoul 清除此间隔，单独验证个人冷却。
+  await startSolo('wall', { normal: true });
+  await ev(`(function(){
+    const d = window.__debug;
+    d.setControl(0, 1350, 450); d.giveTo(0);
+    d.place(5, 1385, 450); d.aiFoul(5);
+  })()`);
+  await adv(17);  // 起铲后的第一帧，尚未判罚点球
+  s = await snap();
+  ok(s.players[5].slideT > 0 && s.players[5].basicCd === s.basicCd &&
+    s.players.every((p, i) => i === 5 || p.basicCd === 0),
+    'AI 在禁区起铲只消耗执行球员的基本技能', s.players.map(p => p.basicCd));
+
+  await ev(`(function(){
+    const d = window.__debug;
+    d.place(5, 1385, 450); d.setStatus(5, 'tackleCd', 0); d.aiFoul(5);
+  })()`);
+  await adv(17);
+  s = await snap();
+  ok(s.aiFoulCd === 0 && s.aiFoulPlan === 5 && s.players[5].slideT === 0 &&
+    s.players[5].basicCd > 3 && s.players[5].basicCd < s.basicCd,
+    '清除动作状态后，仍在个人冷却中的 AI 后卫无法再次起铲', s.players[5]);
+
+  // 固定本次进攻的放铲判定，让 AI 自行选择两名均在范围内的后卫。
+  await ev(`(function(){
+    const d = window.__debug;
+    d.place(5, 1385, 450); d.place(6, 1350, 494);
+    d.aiFoul(-1); d.setRng(1);
+  })()`);
+  await adv(17);
+  s = await snap();
+  ok(s.players[5].slideT === 0 && s.players[5].basicCd > 3 &&
+    s.players[6].slideT > 0 && s.players[6].basicCd === s.basicCd,
+    '自动放铲跳过更近但仍在冷却的后卫，改由已就绪的队友执行', s.aiFoulPlan);
+
   // 普通模式下也能用真实键盘 L 滑铲
   await startSolo('wall', { normal: true });
   await keyDown('KeyL'); await adv(60); await keyUp('KeyL'); await adv(60);
@@ -426,6 +461,8 @@ async function setupTarget(i, x, y, stunned) {
   const fsMate = await ev('window.__debug.fieldSpeed(3)');
   ok(Math.abs(fsClone / fsMate - 1.12) < 0.02, '幻影分身移动速度比普通队友提高约 12%', { clone: fsClone, mate: fsMate });
   // 幻影像普通球员一样行动（非门将，参与移动）
+  // 生命周期用例由真人持球，防止幻影自行带球进门触发提前清场；持球与射门另测。
+  await ev('window.__debug.giveTo(0)');
   await adv(1500);
   s = await snap();
   const cl2 = s.players.filter(function (p) { return p.isClone && p.active; });
