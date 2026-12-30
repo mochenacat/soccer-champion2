@@ -1,6 +1,6 @@
 'use strict';
 // v3.4 技能系统自动化测试（Edge headless + CDP）
-// 覆盖：16 个独特技能（含时光停滞，移除回城锚点）、疾跑/滑铲基本技能、冷却按阵营 / 切主控不刷新、
+// 覆盖：16 个独特技能（含时光停滞，移除回城锚点）、疾跑/滑铲基本技能、个人基本技能与阵营独特技能 / 切主控不刷新、
 // v3.4：迷彩隐藏敌方主控光环、黑洞身前生成且持续 3.5 秒、狂暴冲撞 2 次储存与二连 80% 距离、
 // 空间闪现 2 次储存且间隔 1 秒、魅惑 3 秒且切主控延续、金身 2.5 秒；
 // 屏幕下方左右冷却面板、增益球随机刷新（10~20 秒，最多 2 颗）与 8 种增益（统一 5 秒、缩小像素风）、
@@ -132,7 +132,7 @@ async function setupTarget(i, x, y, stunned) {
     '全部增益持续 5 秒，增益球每 10~20 秒刷新一颗', s0.orbInfo);
   ok(s0.orbInfo.style === 'pixel' && s0.orbInfo.drawRadius === 14 && s0.orbInfo.drawRadius < 16,
     '增益球为缩小像素风（绘制半径 14，小于旧版 16+光环）', s0.orbInfo);
-  ok(s0.cd.basic.length === 2 && s0.cd.special.length === 2, '冷却按阵营 2 个槽位记录', s0.cd);
+  ok(s0.cd.basic.length === 2 && s0.cd.special.length === 2, '两侧面板显示当前主控的基本技能与全队的独特技能', s0.cd);
   ok(s0.basicCd === 3.2, '基本技能冷却 3.2 秒', s0.basicCd);
   // 默认键位：技能 / 独特技能都存在
   ok(s0.keys.solo.skill === 'KeyL' && s0.keys.solo.special === 'KeyU', '单人默认键 L 基本 / U 独特', s0.keys.solo);
@@ -174,6 +174,29 @@ async function setupTarget(i, x, y, stunned) {
   ok(s.cd.basic[0] <= 0.01, '3.2 秒后基本技能冷却结束', s.cd.basic);
   r = await ev('(function(){ const d=window.__debug; d.setBall(700,450); return d.castSkill(0, "basic"); })()');
   ok(r === true, '冷却结束后可再次使用基本技能', r);
+
+  await startVersus('wall', 'ram');
+  await ev('window.__debug.giveTo(0)');
+  r = await ev('window.__debug.castSkill(0, "basic")');
+  await adv(500);
+  await ev('window.__debug.setControl(1, 260, 170)');
+  s = await snap();
+  ok(r && s.players[0].basicCd > 2.5 && s.cd.basic[0] === 0 && s.players[1].skill === 1,
+    '换人后新主控立即就绪，原球员独立回充', s.cd.basic);
+  r = await ev('window.__debug.castSkill(1, "basic")');
+  await ev('window.__debug.setControl(0, 530, 450)');
+  s = await snap();
+  ok(r && s.players[1].basicCd > 3 && s.players[0].basicCd === s.cd.basic[0] && s.cd.basic[1] === 0,
+    '队友可独立滑铲，切回时面板恢复原球员的进度', s.cd.basic);
+  ok(!(await ev('window.__debug.castSkill(0, "basic")')), '切回不刷新疾跑 / 滑铲共享的个人冷却');
+  await ev('window.__debug.setCd(1, "basic", 3); window.__debug.grantBuff(0, "cd")');
+  await adv(500);
+  s = await snap();
+  ok(Math.abs(s.players[0].basicCd - 0.62) < 0.12 && Math.abs(s.players[1].basicCd - 0.92) < 0.12 &&
+    Math.abs(s.players[5].basicCd - 2.5) < 0.1, '冷却增益只加速本队，所有球员同时回充', s.cd);
+  await ev('window.__debug.clearTemp()');
+  s = await snap();
+  ok(s.players.every(p => p.basicCd === 0 && p.skill === 1), '重置冷却时所有球员就绪');
 
   // 普通模式下也能用真实键盘 L 滑铲
   await startSolo('wall', { normal: true });
