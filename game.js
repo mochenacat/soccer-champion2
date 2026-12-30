@@ -2924,11 +2924,11 @@
       ball.x += wnx * pen; ball.y += wny * pen;
       const vn = ball.vx * wnx + ball.vy * wny;
       if (vn < 0) {
-        ball.passTo = -1;
         const wasShot = ball.isShot;
         ball.vx -= (1 + WALL_BOUNCE_E) * vn * wnx;
         ball.vy -= (1 + WALL_BOUNCE_E) * vn * wny;
         ball.speed2 = ball.vx * ball.vx + ball.vy * ball.vy;
+        ball.passTo = -1;
         if (wasShot) {
           // 射门被挡：取消射门判定（门将不再扑救），冰墙只挡这一次
           ball.isShot = false; ball.shotFresh = false; ball.powerT = 0; ball.powerStrike = false; ball.power = 0;
@@ -8898,9 +8898,9 @@
   // 调试 / 自动化测试用的最小钩子（不影响正常游玩）
   window.__debug = {
     setBall: function (x, y) {
-      ball.passTo = -1;
       ball.owner = null; ball.vx = 0; ball.vy = 0; ball.isShot = false; ball.shotFresh = false; ball.passSafe = false;
       ball.x = x; ball.y = y; ball.speed2 = 0; ball.powerT = 0; ball.parryT = 0; ball.trailLen = 0;
+      ball.passTo = -1;
     },
     setControl: function (i, x, y) {
       if (i < 0 || i > 3) return;
@@ -9035,9 +9035,9 @@
     padKeyHint: function (g, a) { return keyHintLabel(g || 'solo', a || 'shoot'); },
     forceGoal: function (team, own) { if (state.phase === 'play' && state.screen === 'playing') scoreGoal(team === 1 ? 1 : 0, !!own); },
     kickBall: function (vx, vy) {
-      ball.passTo = -1;
       ball.owner = null; ball.vx = vx; ball.vy = vy; ball.speed2 = vx * vx + vy * vy;
       ball.isShot = false; ball.shotFresh = false; ball.powerT = 0; ball.parryT = 0; ball.passSafe = false;
+      ball.passTo = -1;
     },
     setHoming: function (x, y, t) { ball.homingX = x; ball.homingY = y; ball.homingT = t; },
     setStun: function (i, t) {
