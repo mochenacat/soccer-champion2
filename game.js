@@ -309,6 +309,7 @@
   const CLONE_STEAL_BONUS = 10;    // 幻影额外抢断半径
   const POWER_STUN = 0.60;         // 重炮沿途命中眩晕（同一脚只晕每人一次）
   const CLONE_PASS_LEAD = 0.19;    // 幻影接应队友传球时的提前量（比普通 AI 的 0.10 更灵敏）
+  const CLONE_VOLLEY_MIN_SPEED = 140;  // 低于此速度已是散球，捡球不消耗重炮机会
   const STOP_TIME = 4.0;           // 时光停滞持续（秒）
   const FROST_R = 96;              // 霜冻领域半径（已增强）
   const FROST_LIFE = 5.0;          // 霜冻领域持续（已增强，跟随施法者）
@@ -2070,7 +2071,10 @@
 
   function takeBall(p, silent) {
     const safePass = ball.passSafe;
-    const volley = p.isClone && !p.cloneGotBall && ball.mainPass && isTeammatePassInFlight(p);
+    // 按实际触球判断，幻影在传球途中先于预定接应人拿到球也算接传。
+    const volley = p.isClone && !p.cloneGotBall && ball.mainPass && ball.owner === null &&
+      !ball.isShot && ball.lastTeam === p.team && ball.lastTouch && ball.lastTouch !== p &&
+      ball.lastTouch.team === p.team && ball.speed2 >= CLONE_VOLLEY_MIN_SPEED * CLONE_VOLLEY_MIN_SPEED;
     ball.mainPass = false;
     ball.owner = p;
     ball.vx = 0; ball.vy = 0; ball.isShot = false; ball.shotFresh = false; ball.speed2 = 0;
@@ -4542,7 +4546,7 @@
     if (best < 0) return;
     const stealer = players[best];
     owner.pickupCd = 0.65; owner.flash = 0.3; owner.camoT = 0;
-    stealer.tackleCd = 0.55; stealer.camoT = 0;
+    stealer.tackleCd = 0.55;
     spawnKick(ball.x, ball.y, 4);
     takeBall(stealer, false);
   }
@@ -4628,8 +4632,9 @@
       if (checkGkSave(players[9])) { if (ball.owner !== null) return; }
     }
 
-    // 边线反弹之后按自由球处理，不再触发幻影接传球的重炮。
-    if (ball.x < FIELD.x + BALL_R || ball.x > FR - BALL_R || ball.y < FIELD.y + BALL_R || ball.y > FB - BALL_R) {
+    // 传球衰减成散球或发生边线反弹后，速度再次提高也不算接到主控的传球。
+    if (ball.speed2 < CLONE_VOLLEY_MIN_SPEED * CLONE_VOLLEY_MIN_SPEED ||
+        ball.x < FIELD.x + BALL_R || ball.x > FR - BALL_R || ball.y < FIELD.y + BALL_R || ball.y > FB - BALL_R) {
       ball.mainPass = false;
     }
     // 上下边线反弹

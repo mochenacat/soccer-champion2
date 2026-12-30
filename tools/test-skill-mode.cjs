@@ -445,6 +445,40 @@ async function setupTarget(i, x, y, stunned) {
         '同一幻影第二次接到主控传球不会重复触发重炮', { ball: s.ball, shots: s.stats.powerShots });
     }
   }
+  // 10 号距传球人仅 45 像素，近于传球选人下限。传向 1 号的球被 10 号提前接到。
+  await startSolo('clone');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.castSkill(0, 'special'); d.place(1, 850, 450);
+    d.place(10, 645, 450); d.place(11, 250, 650); d.setStatus(11, 'stunT', 99);
+    d.giveTo(0);
+  })()`);
+  await tap('KeyJ');
+  s = await snap();
+  ok(s.players[10].cloneGotBall && s.ball.powerStrike && s.stats.powerShots === 1,
+    '幻影先于预定队友接到主控传球，仍触发首次接传重炮', { ball: s.ball, shots: s.stats.powerShots });
+
+  // 接应人中途失去行动能力，等待真实传球在场内自然减速，再让幻影拾取。
+  await startSolo('clone');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.castSkill(0, 'special'); d.place(1, 850, 450);
+    d.place(10, 200, 600); d.place(11, 250, 650);
+    d.setStatus(10, 'stunT', 99); d.setStatus(11, 'stunT', 99);
+    d.giveTo(0);
+  })()`);
+  await tap('KeyJ');
+  await ev("window.__debug.setStatus(1, 'stunT', 99)");
+  await adv(1300);
+  s = await snap();
+  ok(s.ball.owner === -1 && s.ball.lastTouch === 0 && s.ball.vx > 60 && Math.hypot(s.ball.vx, s.ball.vy) < 140,
+    '主控传球无人接应，场内减速成散球', s.ball);
+  await ev(`window.__debug.place(10, ${s.ball.x}, ${s.ball.y})`);
+  await adv(17);
+  s = await snap();
+  ok(s.ball.owner === 10 && !s.players[10].cloneGotBall && !s.ball.powerStrike && s.stats.powerShots === 0,
+    '幻影捡到主控传球减速后的散球，保留重炮机会', s.ball);
+
   // 距球 29 像素，超出普通抢断半径 23，仍在幻影抢断半径 33 内。
   await startSolo('clone');
   await ev(`(function(){
@@ -772,6 +806,20 @@ async function setupTarget(i, x, y, stunned) {
   await adv(60);
   s = await snap();
   ok(s.players[0].camoT === 0 && s.camoColors === false, '射门立刻破除迷彩并恢复球衣颜色', { camo: s.players[0].camoT, colors: s.camoColors });
+  await startVersus('camo', 'camo');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl(0, 600, 450); d.setControl2(0, 642, 450);
+    d.giveTo(5); d.castSkill(5, 'special'); d.castSkill(0, 'special');
+  })()`);
+  s = await snap();
+  ok(s.players[0].camoT > 4.8 && s.players[5].camoT > 4.8 && s.ball.owner === 5,
+    '双方主控同时开启迷彩，对方持球', s.ball.owner);
+  await adv(50);
+  s = await snap();
+  ok(s.ball.owner === 0 && s.players[0].camoT > 4.7 && s.camoColors && s.players[5].camoT === 0,
+    '主动抢断保留自己的迷彩，被断球的持球人现形', { owner: s.ball.owner, camo: [s.players[0].camoT, s.players[5].camoT] });
+
   // 传球不会解除迷彩（v3.3）：持球传给队友后仍保持迷彩与全员同色，且继续计时
   await startSolo('camo');
   await ev('(function(){ const d=window.__debug; d.castSkill(0, "special"); d.place(0, 600, 450, 1, 0); d.place(1, 780, 450); d.setStatus(1, "stunT", 0); d.giveTo(0); return 1; })()');
