@@ -34,6 +34,7 @@ async function reload() {
 }
 
 const KEYINFO = {
+  KeyD: ['d', 68], KeyA: ['a', 65],
   KeyU: ['u', 85], KeyL: ['l', 76], KeyJ: ['j', 74], KeyK: ['k', 75], KeyI: ['i', 73],
   KeyG: ['g', 71], Comma: [',', 188], Semicolon: [';', 186],
   ArrowRight: ['ArrowRight', 39], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40],
@@ -403,6 +404,8 @@ async function setupTarget(i, x, y, stunned) {
   const fsMate = await ev('window.__debug.fieldSpeed(3)');
   ok(Math.abs(fsClone / fsMate - 1.12) < 0.02, '幻影分身移动速度比普通队友提高约 12%', { clone: fsClone, mate: fsMate });
   // 幻影像普通球员一样行动（非门将，参与移动）
+  // 生命周期用例由真人持球，防止幻影自行带球进门触发提前清场；持球与射门另测。
+  await ev('window.__debug.giveTo(0)');
   await adv(1500);
   s = await snap();
   const cl2 = s.players.filter(function (p) { return p.isClone && p.active; });
@@ -1258,6 +1261,99 @@ async function setupTarget(i, x, y, stunned) {
     '门将对慢速射门有扑救 / 没收反应', { score: s.score, owner: s.ball.owner, catches: s.stats.catches, saves: s.stats.saves, ballX: s.ball.x });
 
   // ====================================================================
+  console.log('== 传接配合：选人、迎球、拦截和进攻跑位 ==');
+  await startVersus('wall', 'wall', { normal: true });
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl2(0, 700, 450);  // 直塞线路上的防守队员，真人不按键，保持原位
+    d.place(1, 870, 450); d.place(2, 800, 655);
+    d.giveTo(0);
+  })()`);
+  await tap('KeyG');
+  s = await snap();
+  ok(s.ball.passTo === 2 && s.ball.vy > 160 && s.control === 0,
+    '无方向传球优先避开正前方的拦截，不提前切换主控', s.ball);
+  await adv(200);
+  s = await snap();
+  ok(s.players[2].x < 786 && s.players[2].y < 646 && s.ball.owner === -1,
+    '目标中场主动沿传球线迎球', s.players[2]);
+  await adv(520);
+  s = await snap();
+  ok(s.ball.owner === 2 && s.control === 2 && s.ball.passTo === -1,
+    '队友接球后交接操控权并结束接应', s.ball);
+
+  await startVersus('wall', 'wall');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl(0, 725, 450); d.place(6, 550, 450);
+    d.place(7, 650, 180); d.giveTo(5);
+  })()`);
+  await keyDown('ArrowLeft');
+  await tap('Comma');
+  await keyUp('ArrowLeft');
+  s = await snap();
+  ok(s.ball.passTo === 6 && s.ball.vx < -300, 'P2 按方向指定左侧队友', s.ball);
+  await adv(370);
+  s = await snap();
+  ok(s.ball.owner === 0 && s.ball.passTo === -1 && s.control2 === 5,
+    '普通传球仍可被拦截，拦截后停止接应', s.ball);
+
+  await startSolo('wall', { normal: true });
+  await ev(`(() => {
+    const d = window.__debug;
+    d.place(1, 850, 450); d.setStatus(1, 'frozenT', 1);
+    d.place(2, 820, 570); d.giveTo(0);
+  })()`);
+  await tap('KeyJ');
+  s = await snap();
+  ok(s.ball.passTo === 2, '传球跳过正前方被冻结的队友', s.ball);
+  await ev("window.__debug.setStatus(2, 'stunT', 1)");
+  await adv(50);
+  s = await snap();
+  ok(s.ball.passTo === -1 && s.ball.owner === -1, '接应途中被击晕，恢复自由争球', s.ball);
+
+  await startSolo('wall', { normal: true });
+  await ev('window.__debug.place(1, 850, 450); window.__debug.giveTo(0)');
+  await tap('KeyJ');
+  await tap('KeyJ');
+  await keyDown('KeyD');
+  await adv(260);
+  await keyUp('KeyD');
+  s = await snap();
+  ok(s.control === 1 && s.ball.owner === -1 && s.players[1].x > 850,
+    '球在途中手动切到接球队员后，可按键离开来球方向', { control: s.control, x: s.players[1].x, ball: s.ball });
+
+  await startSolo('wall', { normal: true });
+  await ev('window.__debug.place(2, 800, 450); window.__debug.giveTo(0)');
+  await adv(250);
+  s = await snap();
+  const receivingSlope = (s.players[2].y - s.ball.y) / (s.players[2].x - s.ball.x);
+  await tap('KeyJ');
+  s = await snap();
+  ok(s.ball.passTo === 2 && s.ball.vy / s.ball.vx > receivingSlope + 0.06,
+    '中场横向跑动时，出球方向向其前方留出提前量', { receivingSlope, ball: s.ball });
+  await adv(490);
+  s = await snap();
+  ok(s.ball.owner === 2, '跑动中的中场主动接到传球', s.ball);
+
+  for (const code of ['KeyD', 'KeyA']) {
+    await startSolo('wall', { normal: true });
+    await ev(`(() => {
+      const d = window.__debug;
+      d.setControl(0, 650, 270); d.place(2, 660, 410); d.place(3, 940, 300); d.giveTo(0);
+    })()`);
+    await keyDown(code);
+    await adv(420);
+    await keyUp(code);
+    s = await snap();
+    if (code === 'KeyD') {
+      ok(s.players[2].x > 695 && s.players[3].y > 335,
+        '主控沿边路推进，中场跟进、前锋向远端包抄', [s.players[2].x, s.players[3].y]);
+    } else {
+      ok(s.players[2].x < 625, '相同站位下主控回撤，中场转向短传接应', s.players[2].x);
+    }
+  }
+
   console.log('== E. 流程回归：得分切前锋 / 暂停 / 重开 / 点球 / 双人 ==');
   await startSolo('wall');
   await ev('(function(){ const d=window.__debug; d.setControl(0, 600, 450); d.forceGoal(0); return 1; })()');
