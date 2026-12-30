@@ -370,22 +370,22 @@ async function setupTarget(i, x, y, stunned) {
     const d = window.__debug;
     d.clearTemp(); d.setOrbTimer(999);
     d.place(8, 900, 450, 1, 0); d.setStatus(8, "stunT", 0); d.setStatus(8, "frozenT", 8);
-    d.place(6, 960, 500, 1, 0); d.setStatus(6, "stunT", 0); d.setStatus(6, "frozenT", 8); d.setStatus(6, "slowT", 0);
-    d.place(7, 1150, 450, 1, 0); d.setStatus(7, "stunT", 0); d.setStatus(7, "frozenT", 8);
+    d.place(6, 1020, 540, 1, 0); d.setStatus(6, "stunT", 0); d.setStatus(6, "frozenT", 8); d.setStatus(6, "slowT", 0);
+    d.place(7, 1071, 450, 1, 0); d.setStatus(7, "stunT", 0); d.setStatus(7, "frozenT", 8);
     d.giveTo(8);
     return 1;
   })()`);
   const aoe0 = await snap();
-  ok(aoe0.missiles.length === 0 && aoe0.players[6].x === 960 && aoe0.players[7].x === 1150, '爆炸测试布局就绪（目标 8 号 900,450；近处 6 号距 78；远处 7 号距 250）', { p6: aoe0.players[6].x, p7: aoe0.players[7].x });
+  ok(aoe0.missiles.length === 0 && aoe0.players[6].x === 1020 && aoe0.players[7].x === 1071, '爆炸测试布局就绪（目标 8 号 900,450；近处 6 号距 150；远处 7 号距 171）', { p6: aoe0.players[6].x, p7: aoe0.players[7].x });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special"); })()');
-  ok(r === true && (await snap()).missiles.length === 1, '制导导弹发射（爆炸半径 130）', r);
+  ok(r === true && (await snap()).missiles.length === 1, '制导导弹发射（爆炸半径 170）', r);
   await adv(700);
   s = await snap();
   ok(s.stats.missilesHit === 1, '导弹命中并计入命中统计', s.stats.missilesHit);
   ok(s.players[8].stunT > 0.4 && s.ball.owner !== 8, '直接命中目标：眩晕并掉球', { stun: s.players[8].stunT, owner: s.ball.owner });
   ok(s.players[6].stunT > 0.2 && s.players[6].stunT < 0.62, '爆炸范围内其他敌人被短时间眩晕（约 0.6 秒）', s.players[6].stunT);
-  ok(s.players[6].x > 968 && s.players[6].y > 505, '爆炸范围内敌人被从爆心向外击退', { from: [960, 500], to: [s.players[6].x, s.players[6].y] });
-  ok(s.players[7].stunT === 0 && Math.abs(s.players[7].x - 1150) <= 1, '爆炸范围外的敌人不受影响', { stun: s.players[7].stunT, x: s.players[7].x });
+  ok(s.players[6].x > 1028 && s.players[6].y > 545, '爆炸范围内敌人被从爆心向外击退', { from: [1020, 540], to: [s.players[6].x, s.players[6].y] });
+  ok(s.players[7].stunT === 0 && Math.abs(s.players[7].x - 1071) <= 1, '爆炸范围外的敌人不受影响', { stun: s.players[7].stunT, x: s.players[7].x });
 
   // ====================================================================
   console.log('== D4. 幻影分身：5 秒内增加 2 名 AI 队友 ==');
@@ -397,12 +397,12 @@ async function setupTarget(i, x, y, stunned) {
   ok(clones.every(function (p) { return p.team === 0 && p.cloneLife > 4.6 && p.cloneLife <= 5.0; }), '幻影为己方队友且持续约 5 秒', clones.map(function (p) { return p.cloneLife; }));
   ok(clones.every(function (p) { return p.cloneGotBall === false; }), '刚召唤的幻影尚未接球（cloneGotBall=false）', clones.map(function (p) { return p.cloneGotBall; }));
   ok(s.players.slice(12).every(function (p) { return !p.active; }), '对方不会同时获得幻影', s.players.slice(12).map(function (p) { return p.active; }));
-  ok(s.cd.special[0] > 17.4, '分身冷却 18 秒', s.cd.special);
+  ok(s.cd.special[0] > 14.4 && s.cd.special[0] <= 15.01, '分身冷却 15 秒', s.cd.special);
   ok(s.stats.clonesSpawned === 2, '统计生成数量', s.stats.clonesSpawned);
-  // 幻影移动速度提高 12%（同为前锋：幻影 10 号 vs 普通队友 3 号）
+  // 幻影移动速度提高 25%（同为前锋：幻影 10 号 vs 普通队友 3 号）
   const fsClone = await ev('window.__debug.fieldSpeed(10)');
   const fsMate = await ev('window.__debug.fieldSpeed(3)');
-  ok(Math.abs(fsClone / fsMate - 1.12) < 0.02, '幻影分身移动速度比普通队友提高约 12%', { clone: fsClone, mate: fsMate });
+  ok(Math.abs(fsClone / fsMate - 1.25) < 0.02, '幻影分身移动速度比普通队友提高约 25%', { clone: fsClone, mate: fsMate });
   // 幻影像普通球员一样行动（非门将，参与移动）
   // 生命周期用例由真人持球，防止幻影自行带球进门触发提前清场；持球与射门另测。
   await ev('window.__debug.giveTo(0)');
@@ -423,14 +423,77 @@ async function setupTarget(i, x, y, stunned) {
   await ev('(function(){ const d=window.__debug; d.giveTo(10); return 1; })()');
   s = await snap();
   ok(s.ball.owner === 10 && s.players[10].isClone, '幻影可以像普通球员一样拿球', s.ball.owner);
-  ok(s.players[10].cloneGotBall === true, '幻影首次接球后标记 cloneGotBall=true', s.players[10].cloneGotBall);
-  // 首次接球前只能普通射门；首次接球后解锁大力射门（重炮）
-  await ev('(function(){ const d=window.__debug; d.setStatus(10, "cloneGotBall", false); d.place(10, 1180, 450, 1, 0); d.setStatus(10, "stunT", 0); d.place(9, 1480, 450); return 1; })()');
+  ok(!s.players[10].cloneGotBall, '普通拿球不消耗主控传球的重炮机会', s.players[10].cloneGotBall);
   const cloneShot0 = await ev('window.__debug.aiShootTest(10)');
-  ok(cloneShot0 && cloneShot0.isShot === true && cloneShot0.powerStrike === false, '幻影首次接球前只能普通射门（非重炮）', cloneShot0);
-  await ev('(function(){ const d=window.__debug; d.setBall(1180, 450); d.giveTo(10); d.place(10, 1180, 450, 1, 0); d.setStatus(10, "stunT", 0); return 1; })()');
-  const cloneShot1 = await ev('window.__debug.aiShootTest(10)');
-  ok(cloneShot1 && cloneShot1.isShot === true && cloneShot1.powerStrike === true, '幻影首次接球后解锁大力射门（重炮）', cloneShot1);
+  ok(cloneShot0 && cloneShot0.isShot && !cloneShot0.powerStrike, '未接主控传球时只能普通射门', cloneShot0);
+
+  // 通过实际传球键触发一次重炮，不能靠重复获得球权再次触发。
+  await startSolo('clone');
+  await ev('window.__debug.castSkill(0, "special")');
+  for (let pass = 0; pass < 2; pass++) {
+    await ev(`(function(){
+      const d = window.__debug;
+      d.place(0, 600, 450, 1, 0); d.giveTo(0);
+      d.place(10, 760, 450, 1, 0); d.setStatus(11, "stunT", 99);
+    })()`);
+    await tap('KeyJ');
+    await adv(220);
+    s = await snap();
+    if (pass === 0) {
+      ok(s.players[10].cloneGotBall && s.ball.powerStrike && s.ball.vx > 1000 && s.stats.powerShots === 1,
+        '幻影首次接到主控传球立即重炮射门', { ball: s.ball, shots: s.stats.powerShots });
+      ok(!s.players[11].cloneGotBall, '另一名幻影保留自己的重炮机会', s.players[11].cloneGotBall);
+    } else {
+      ok(s.ball.owner === 10 && !s.ball.powerStrike && s.stats.powerShots === 1,
+        '同一幻影第二次接到主控传球不会重复触发重炮', { ball: s.ball, shots: s.stats.powerShots });
+    }
+  }
+  // 10 号距传球人仅 45 像素，近于传球选人下限。传向 1 号的球被 10 号提前接到。
+  await startSolo('clone');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.castSkill(0, 'special'); d.place(1, 850, 450);
+    d.place(10, 645, 450); d.place(11, 250, 650); d.setStatus(11, 'stunT', 99);
+    d.giveTo(0);
+  })()`);
+  await tap('KeyJ');
+  s = await snap();
+  ok(s.players[10].cloneGotBall && s.ball.powerStrike && s.stats.powerShots === 1,
+    '幻影先于预定队友接到主控传球，仍触发首次接传重炮', { ball: s.ball, shots: s.stats.powerShots });
+
+  // 接应人中途失去行动能力，等待真实传球在场内自然减速，再让幻影拾取。
+  await startSolo('clone');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.castSkill(0, 'special'); d.place(1, 850, 450);
+    d.place(10, 200, 600); d.place(11, 250, 650);
+    d.setStatus(10, 'stunT', 99); d.setStatus(11, 'stunT', 99);
+    d.giveTo(0);
+  })()`);
+  await tap('KeyJ');
+  await ev("window.__debug.setStatus(1, 'stunT', 99)");
+  await adv(1300);
+  s = await snap();
+  ok(s.ball.owner === -1 && s.ball.lastTouch === 0 && s.ball.vx > 60 && Math.hypot(s.ball.vx, s.ball.vy) < 140,
+    '主控传球无人接应，场内减速成散球', s.ball);
+  await ev(`window.__debug.place(10, ${s.ball.x}, ${s.ball.y})`);
+  await adv(17);
+  s = await snap();
+  ok(s.ball.owner === 10 && !s.players[10].cloneGotBall && !s.ball.powerStrike && s.stats.powerShots === 0,
+    '幻影捡到主控传球减速后的散球，保留重炮机会', s.ball);
+
+  // 距球 29 像素，超出普通抢断半径 23，仍在幻影抢断半径 33 内。
+  await startSolo('clone');
+  await ev(`(function(){
+    const d = window.__debug;
+    d.castSkill(0, "special"); d.place(6, 900, 450, -1, 0); d.giveTo(6);
+    d.setStatus(6, "shieldT", 0); d.setStatus(6, "frozenT", 1);
+    d.place(10, 849, 450, 1, 0); d.setStatus(11, "stunT", 99);
+  })()`);
+  await adv(17);
+  s = await snap();
+  ok(s.ball.owner === 10 && !s.players[10].cloneGotBall && !s.ball.powerStrike,
+    '幻影在普通球员抢断范围外断球，仍保留重炮机会', { ball: s.ball, clone: s.players[10] });
   // 再次施放会替换旧幻影而不是叠加
   await ev('(function(){ const d=window.__debug; d.setCd(0, "special", 0); d.place(10, 400, 450); d.castSkill(0, "special"); return 1; })()');
   s = await snap();
@@ -463,39 +526,39 @@ async function setupTarget(i, x, y, stunned) {
   console.log('== D5. 空间闪现：朝按键方向瞬移 ==');
   await startSolo('flash');
   await ev('window.__debug.setOrbTimer(999)');
-  // v3.5：回合开始默认只存有 1 次，从回合开始按 9 秒回充第 2 次（至多 2 次）
+  // v3.5：回合开始默认只存有 1 次，从回合开始按 12 秒回充第 2 次（至多 2 次）
   s = await snap();
-  ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 1 && s.cd.special[0] > 8.4 && s.cd.special[0] <= 9.01,
+  ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 1 && s.cd.special[0] > 11.4 && s.cd.special[0] <= 12.01,
     '回合开始时闪现默认只存有 1 次，冷却从回合开始就在回充第 2 次', { ch: s.skillCharges, max: s.skillMaxCharges, cd: s.cd.special[0] });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { left: true }); })()');
   s = await snap();
-  ok(r === true && Math.abs(s.players[0].x - 430) <= 3 && Math.abs(s.players[0].y - 450) <= 1, '按左方向闪现 170 像素（朝按键方向而不是面朝方向）', [s.players[0].x, s.players[0].y]);
-  ok(s.cd.special[0] > 8.4, '闪现冷却 9 秒', s.cd.special);
+  ok(r === true && Math.abs(s.players[0].x - 450) <= 3 && Math.abs(s.players[0].y - 450) <= 1, '按左方向闪现 150 像素（朝按键方向而不是面朝方向）', [s.players[0].x, s.players[0].y]);
+  ok(s.cd.special[0] > 11.4, '闪现冷却 12 秒', s.cd.special);
   ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 0 && s.specialGap[0] > 0.9 && s.specialGap[0] <= 1.01,
     '首次释放消耗回合起始的 1 次储存（剩 0 次），并进入 1 秒释放间隔', { ch: s.skillCharges, max: s.skillMaxCharges, gap: s.specialGap });
   // 1 秒间隔内再次释放应失败
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
-  ok(r === false && s.skillCharges[0] === 0 && Math.abs(s.players[0].x - 430) <= 3, '两次闪现之间未满 1 秒时无法释放', { r, ch: s.skillCharges[0], x: s.players[0].x });
+  ok(r === false && s.skillCharges[0] === 0 && Math.abs(s.players[0].x - 450) <= 3, '两次闪现之间未满 1 秒时无法释放', { r, ch: s.skillCharges[0], x: s.players[0].x });
   await adv(1000);
   s = await snap();
-  ok(s.specialGap[0] === 0 && s.skillCharges[0] === 0 && s.cd.special[0] > 7.2 && s.cd.special[0] < 8.2,
+  ok(s.specialGap[0] === 0 && s.skillCharges[0] === 0 && s.cd.special[0] > 10.2 && s.cd.special[0] < 11.2,
     '间隔满 1 秒后第 2 次储存仍未回充（回合开始只给 1 次）', { gap: s.specialGap[0], ch: s.skillCharges[0], cd: s.cd.special[0] });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
   ok(r === false && s.skillCharges[0] === 0, '没有储存时无法释放（等待回充）', { r, ch: s.skillCharges[0] });
-  // 回充：约 9 秒后得到 1 次储存（继续回充第 2 次），再 9 秒回满 2 次
-  await adv(8300);
+  // 回充：约 12 秒后得到 1 次储存（继续回充第 2 次），再 12 秒回满 2 次
+  await adv(11300);
   s = await snap();
-  ok(s.skillCharges[0] === 1 && s.cd.special[0] > 8.1 && s.cd.special[0] < 9.0, '约 9 秒时回充得到 1 次可用储存（未满继续回充第 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
-  await adv(9500);
+  ok(s.skillCharges[0] === 1 && s.cd.special[0] > 11.1 && s.cd.special[0] < 12.0, '约 12 秒时回充得到 1 次可用储存（未满继续回充第 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
+  await adv(12500);
   s = await snap();
-  ok(s.skillCharges[0] === 2 && s.cd.special[0] === 0, '再经过 9 秒回满 2 次储存（至多 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
+  ok(s.skillCharges[0] === 2 && s.cd.special[0] === 0, '再经过 12 秒回满 2 次储存（至多 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
   // 回满 2 次后可连续释放两次，中间仍至少间隔 1 秒
   const fx0 = s.players[0].x;
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
-  ok(r === true && s.skillCharges[0] === 1 && Math.abs(s.players[0].x - (fx0 + 170)) <= 3 && s.specialGap[0] > 0.9,
+  ok(r === true && s.skillCharges[0] === 1 && Math.abs(s.players[0].x - (fx0 + 150)) <= 3 && s.specialGap[0] > 0.9,
     '回满 2 次后释放 1 次（剩 1 次）并进入 1 秒间隔', { r, ch: s.skillCharges[0], from: fx0, x: s.players[0].x });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { left: true }); })()');
   s = await snap();
@@ -504,27 +567,27 @@ async function setupTarget(i, x, y, stunned) {
   const fx1 = (await snap()).players[0].x;
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { left: true }); })()');
   s = await snap();
-  ok(r === true && s.skillCharges[0] === 0 && Math.abs(s.players[0].x - (fx1 - 170)) <= 3 && s.specialGap[0] > 0.9,
-    '间隔满 1 秒后消耗第 2 次储存再次闪现 170 像素', { r, ch: s.skillCharges[0], from: fx1, x: s.players[0].x, gap: s.specialGap[0] });
+  ok(r === true && s.skillCharges[0] === 0 && Math.abs(s.players[0].x - (fx1 - 150)) <= 3 && s.specialGap[0] > 0.9,
+    '间隔满 1 秒后消耗第 2 次储存再次闪现 150 像素', { r, ch: s.skillCharges[0], from: fx1, x: s.players[0].x, gap: s.specialGap[0] });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
   ok(r === false && s.skillCharges[0] === 0, '2 次储存全部用完后无法继续闪现（等待回充）', { r, ch: s.skillCharges[0], cd: s.cd.special[0] });
   // 面朝右但按上 → 向上闪
   r = await ev('(function(){ const d=window.__debug; d.clearTemp(); d.place(0, 600, 450, 1, 0); d.castSkill(0, "special", { up: true }); return 1; })()');
   s = await snap();
-  ok(Math.abs(s.players[0].x - 600) <= 2 && Math.abs(s.players[0].y - 280) <= 3, '面朝右按上 → 向上闪现（按键方向优先于面朝方向）', [s.players[0].x, s.players[0].y]);
+  ok(Math.abs(s.players[0].x - 600) <= 2 && Math.abs(s.players[0].y - 300) <= 3, '面朝右按上 → 向上闪现（按键方向优先于面朝方向）', [s.players[0].x, s.players[0].y]);
   // 没按方向 → 沿当前面朝方向
   await ev('(function(){ const d=window.__debug; d.clearTemp(); d.place(0, 600, 450, -1, 0); d.castSkill(0, "special", {}); return 1; })()');
   s = await snap();
-  ok(Math.abs(s.players[0].x - 430) <= 3 && Math.abs(s.players[0].y - 450) <= 1, '没按方向时沿当前朝向闪现', [s.players[0].x, s.players[0].y]);
+  ok(Math.abs(s.players[0].x - 450) <= 3 && Math.abs(s.players[0].y - 450) <= 1, '没按方向时沿当前朝向闪现', [s.players[0].x, s.players[0].y]);
   // 带球闪现球随人走
   await ev('(function(){ const d=window.__debug; d.clearTemp(); d.place(0, 600, 450, 1, 0); d.giveTo(0); d.castSkill(0, "special", { left: true }); return 1; })()');
   s = await snap();
-  ok(Math.abs(s.players[0].x - 430) <= 3 && s.ball.owner === 0 && Math.abs(s.ball.x - (s.players[0].x - 22)) < 40, '带球闪现时球随人走', { px: s.players[0].x, bx: s.ball.x, owner: s.ball.owner });
+  ok(Math.abs(s.players[0].x - 450) <= 3 && s.ball.owner === 0 && Math.abs(s.ball.x - (s.players[0].x - 22)) < 40, '带球闪现时球随人走', { px: s.players[0].x, bx: s.ball.x, owner: s.ball.owner });
   // 魅惑时方向颠倒
   await ev('(function(){ const d=window.__debug; d.clearTemp(); d.place(0, 600, 450, 1, 0); d.setStatus(0, "charmT", 2); let ok=d.castSkill(0, "special", { left: true }); d.setStatus(0, "charmT", 0); return ok; })()');
   s = await snap();
-  ok(Math.abs(s.players[0].x - 770) <= 3, '魅惑期间按键方向颠倒（按左闪向右）', s.players[0].x);
+  ok(Math.abs(s.players[0].x - 750) <= 3, '魅惑期间按键方向颠倒（按左闪向右）', s.players[0].x);
 
   // ====================================================================
   console.log('== D6. 时光停滞（替换回城锚点） ==');
@@ -623,6 +686,65 @@ async function setupTarget(i, x, y, stunned) {
   ok(s.stats.powerShots === 1 && s.cd.special[0] > 11.4, '计入重炮统计并进入 12 秒冷却', { ps: s.stats.powerShots, cd: s.cd.special[0] });
   ok(s.ball.vy > 100, '按住下键选择下路角度', s.ball.vy);
 
+  await startSolo('power');
+  await ev(`(function(){
+    const d = window.__debug;
+    d.giveTo(0);
+    for (const [i, x] of [[1, 670], [5, 750], [6, 850], [7, 920]]) {
+      d.place(i, x, 450); d.setStatus(i, "frozenT", 1);
+    }
+    d.setStatus(6, "goldT", 1);
+    d.place(8, 800, 540); d.setStatus(8, "frozenT", 1);
+    d.castSkill(0, "special");
+  })()`);
+  await adv(350);
+  s = await snap();
+  ok(s.ball.powerStrike && s.ball.x > 920 && s.players[5].stunT > 0.3 && s.players[7].stunT > 0.48,
+    '重炮穿过多名敌人并逐一击晕，先被击中的球员先恢复', { ball: s.ball.x, first: s.players[5].stunT, last: s.players[7].stunT });
+  ok(s.players[1].stunT === 0 && s.players[6].stunT === 0 && s.players[8].stunT === 0,
+    '重炮不会击晕队友、金身敌人或弹道外球员', [s.players[1].stunT, s.players[6].stunT, s.players[8].stunT]);
+
+  // 一帧推进约 20 像素。球心从 x=624 出发，连续两帧均覆盖同一个静止目标。
+  await startSolo('power');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.place(5, 655, 450); d.setStatus(5, 'frozenT', 1);
+    d.forceShot(0, 450, 1, true);
+  })()`);
+  await adv(17);
+  const firstHit = await snap();
+  await adv(17);
+  const stillCovered = await snap();
+  ok(firstHit.players[5].stunT > 0.55 && firstHit.ball.x < 655 && stillCovered.ball.x > 655 &&
+    Math.abs(firstHit.ball.x - 655) < 25 && Math.abs(stillCovered.ball.x - 655) < 25 &&
+    stillCovered.players[5].stunT < firstHit.players[5].stunT,
+    '同一脚重炮连续两帧覆盖同一球员，眩晕倒计时继续减少', {
+      x: [firstHit.ball.x, stillCovered.ball.x], stun: [firstHit.players[5].stunT, stillCovered.players[5].stunT]
+    });
+  await ev('window.__debug.forceShot(0, 450, 1, true)');
+  await adv(17);
+  s = await snap();
+  ok(s.stats.powerShots === 2 && s.players[5].stunT === firstHit.players[5].stunT,
+    '下一脚重炮可以再次击晕同一球员', { shots: s.stats.powerShots, stun: s.players[5].stunT });
+
+  // 球心横穿 y=450，单帧从 x=1424 到约 1444。站立门将的判定中心是 (1466,450)，
+  // 半径 30，首次扑救接触在 x=1436。两名球员与球路相距 24，球员与足球半径之和
+  // 为 25，横向差 7 才命中，故两处首次接触分别在 x=1427 和 x=1440。
+  await startSolo('power');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl(0, 1400, 450); d.place(9, 1466, 454);
+    d.place(5, 1434, 426); d.setStatus(5, 'frozenT', 1);
+    d.place(6, 1447, 474); d.setStatus(6, 'frozenT', 1);
+    d.forceShot(0, 450, 1, true);
+  })()`);
+  await adv(17);
+  s = await snap();
+  ok(s.stats.saves === 1 && s.players[9].diveState === 0 && s.players[5].stunT > 0.55 && s.players[6].stunT === 0,
+    '门将在同一帧扑住或挡出重炮，只有扑救接触点之前的球员被击晕', {
+      saves: s.stats.saves, ball: s.ball, before: s.players[5].stunT, after: s.players[6].stunT
+    });
+
   // 大力射门击碎冰墙：双人对战里 P2 在自家门前放冰墙，P1 重炮直接击碎并破门（门将移开）
   await startVersus('power', 'wall');
   await ev(`(function(){
@@ -678,8 +800,8 @@ async function setupTarget(i, x, y, stunned) {
   // ====================================================================
   console.log('== D9. 静默领域：沉默 + 减速 45% ==');
   await startSolo('silence');
-  await setupTarget(6, 700, 450, true);  // 100 像素内
-  await setupTarget(7, 1050, 450, true); // 450 像素外
+  await setupTarget(6, 800, 450, true);  // 200 像素边界
+  await setupTarget(7, 801, 450, true); // 201 像素，不在范围内
   await ev('(function(){ const d=window.__debug; d.setStatus(6, "slowT", 0); d.setStatus(6, "slowMul", 1); d.setStatus(7, "slowT", 0); d.setStatus(7, "slowMul", 1); return 1; })()');
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special"); })()');
   s = await snap();
@@ -728,6 +850,20 @@ async function setupTarget(i, x, y, stunned) {
   await adv(60);
   s = await snap();
   ok(s.players[0].camoT === 0 && s.camoColors === false, '射门立刻破除迷彩并恢复球衣颜色', { camo: s.players[0].camoT, colors: s.camoColors });
+  await startVersus('camo', 'camo');
+  await ev(`(() => {
+    const d = window.__debug;
+    d.setControl(0, 600, 450); d.setControl2(0, 642, 450);
+    d.giveTo(5); d.castSkill(5, 'special'); d.castSkill(0, 'special');
+  })()`);
+  s = await snap();
+  ok(s.players[0].camoT > 4.8 && s.players[5].camoT > 4.8 && s.ball.owner === 5,
+    '双方主控同时开启迷彩，对方持球', s.ball.owner);
+  await adv(50);
+  s = await snap();
+  ok(s.ball.owner === 0 && s.players[0].camoT > 4.7 && s.camoColors && s.players[5].camoT === 0,
+    '主动抢断保留自己的迷彩，被断球的持球人现形', { owner: s.ball.owner, camo: [s.players[0].camoT, s.players[5].camoT] });
+
   // 传球不会解除迷彩（v3.3）：持球传给队友后仍保持迷彩与全员同色，且继续计时
   await startSolo('camo');
   await ev('(function(){ const d=window.__debug; d.castSkill(0, "special"); d.place(0, 600, 450, 1, 0); d.place(1, 780, 450); d.setStatus(1, "stunT", 0); d.giveTo(0); return 1; })()');
@@ -756,12 +892,29 @@ async function setupTarget(i, x, y, stunned) {
   s = await snap();
   ok(s.players[0].camoT === 0 && s.haloHidden[0] === false && s.haloHidden[1] === false, '迷彩 5 秒结束后恢复显示敌方主控光环', { camo: s.players[0].camoT, halo: s.haloHidden });
   ok(s.arrowHidden[0] === false && s.arrowHidden[1] === false, '迷彩 5 秒结束后恢复显示敌方主控头顶角标', s.arrowHidden);
-  // 迷彩期间 AI 不追抢持球者
+  // 迷彩在传球后仍生效，普通球员回守，单人模式的对方主控（前锋）仍能追球。
   await startSolo('camo');
-  await ev('(function(){ const d=window.__debug; d.castSkill(0, "special"); d.giveTo(0); d.place(8, 900, 450); d.setStatus(8, "stunT", 0); return 1; })()');
-  await adv(700);
+  await ev(`(function(){
+    const d = window.__debug;
+    d.castSkill(0, "special"); d.place(5, 900, 450); d.place(8, 980, 450);
+    d.setBall(700, 450);
+  })()`);
+  await adv(350);
   s = await snap();
-  ok(s.ball.owner === 0 && Math.abs(s.players[8].x - 900) > 20, '迷彩期间对方 AI 不追抢（对手无法锁定位置）', { owner: s.ball.owner, x8: s.players[8].x });
+  ok(s.players[5].x > 920 && s.players[8].x < 960, '迷彩期间对方普通球员放弃追自由球，主控仍追球',
+    { defender: s.players[5].x, main: s.players[8].x });
+  await ev(`(function(){
+    const d = window.__debug;
+    d.place(1, 650, 450, 1, 0); d.giveTo(1); d.setStatus(1, "shieldT", 0);
+    d.place(5, 672, 450); d.setStatus(8, "stunT", 99);
+  })()`);
+  await adv(50);
+  s = await snap();
+  ok(s.players[0].camoT > 0 && s.ball.owner === 1, '迷彩施法者的队友持球时，普通对手也不会主动抢断', s.ball);
+  await ev('window.__debug.setStatus(0, "camoT", 0); window.__debug.place(5, 672, 450)');
+  await adv(17);  // 只推进一帧，避免断球后的 AI 已再次传出。
+  s = await snap();
+  ok(s.ball.owner === 5, '迷彩结束后恢复正常抢断', s.ball);
 
   // ====================================================================
   console.log('== D11. 魅惑：颠倒对方主控方向 ==');
@@ -861,7 +1014,7 @@ async function setupTarget(i, x, y, stunned) {
   ok(r === true && s.vortices.length === 1 && Math.abs(v0.x - 830) <= 2 && Math.abs(v0.y - 450) <= 2 && v0.r === 125 && v0.target === 8,
     '在主控球员前方 230 像素生成半径 125 的黑洞，并锁定最近敌人 8 号', v0);
   ok(v0 && v0.life > 3.3 && v0.life <= 3.51, '黑洞持续 3.5 秒', v0 && v0.life);
-  ok(s.cd.special[0] > 17.4, '黑洞冷却 18 秒', s.cd.special[0]);
+  ok(s.cd.special[0] > 14.4 && s.cd.special[0] <= 15.01, '黑洞冷却 15 秒', s.cd.special[0]);
   await adv(500);
   s = await snap();
   const vmove = s.vortices[0];
@@ -916,7 +1069,7 @@ async function setupTarget(i, x, y, stunned) {
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special"); })()');
   s = await snap();
   ok(r === true && s.meteors.length === 1 && s.meteors[0].x === 1000 && s.meteors[0].y === 450, '陨石锁定对方主控当前位置', s.meteors);
-  ok(s.cd.special[0] > 15.4, '陨石冷却 16 秒', s.cd.special[0]);
+  ok(s.cd.special[0] > 14.4 && s.cd.special[0] <= 15.01, '陨石冷却 15 秒', s.cd.special[0]);
   await adv(1050);
   s = await snap();
   ok(s.meteors.length === 0 && s.meteorZones.length === 1 && s.meteorZones[0].x === 1000 && s.meteorZones[0].y === 450 && s.meteorZones[0].r === 112,
@@ -964,7 +1117,7 @@ async function setupTarget(i, x, y, stunned) {
   ok(r === true && Math.abs(s.players[0].x - 950) <= 2 && Math.abs(s.players[0].y - 380) <= 2, '施放者换到对方主控位置', [s.players[0].x, s.players[0].y]);
   ok(Math.abs(s.players[8].x - 600) <= 2 && Math.abs(s.players[8].y - 450) <= 2, '对方主控被换到施放者原位置', [s.players[8].x, s.players[8].y]);
   ok(s.ball.owner === 0 && Math.hypot(s.ball.x - 950, s.ball.y - 380) < 60, '球随持球者一起换位', { owner: s.ball.owner, bx: s.ball.x, by: s.ball.y });
-  ok(s.cd.special[0] > 15.4, '换位冷却 16 秒', s.cd.special[0]);
+  ok(s.cd.special[0] > 11.4 && s.cd.special[0] <= 12.01, '换位冷却 12 秒', s.cd.special[0]);
   ok(s.players[8].slowT > 2.7 && s.players[8].slowT <= 3.01 && Math.abs(s.players[8].slowMul - 0.55) < 0.01,
     '换位后对对方主控施加 3 秒、降低 45% 移速的减速', { slowT: s.players[8].slowT, mul: s.players[8].slowMul });
   ok(Math.abs((await ev('window.__debug.speedMul(8)')) - 0.55) < 0.01, '对方主控移动速度降为原来的 55%', await ev('window.__debug.speedMul(8)'));
@@ -985,23 +1138,23 @@ async function setupTarget(i, x, y, stunned) {
   await startSolo('ram');
   await ev('window.__debug.setOrbTimer(999)');
   s = await snap();
-  ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 1 && s.cd.special[0] > 13.4 && s.cd.special[0] <= 14.01,
+  ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 1 && s.cd.special[0] > 12.4 && s.cd.special[0] <= 13.01,
     '回合开始时狂暴冲撞默认只存有 1 次，冷却从回合开始就在回充第 2 次', { ch: s.skillCharges, max: s.skillMaxCharges, cd: s.cd.special[0] });
-  // v3.5：回合开始只有 1 次，14 秒后才回充到 2 次（至多 2 次）
+  // v3.5：回合开始只有 1 次，13 秒后才回充到 2 次（至多 2 次）
   await ev('(function(){ const d=window.__debug; d.place(0, 300, 450, 1, 0); d.setBall(1200, 760); for (let i = 1; i < 10; i++) d.setStatus(i, "frozenT", 40); return 1; })()');
   await adv(4000);
   s = await snap();
-  ok(s.skillCharges[0] === 1 && s.cd.special[0] > 9.4 && s.cd.special[0] <= 10.1, '4 秒时仍只有 1 次储存（14 秒冷却回充中）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
-  await adv(10500);
+  ok(s.skillCharges[0] === 1 && s.cd.special[0] > 8.4 && s.cd.special[0] <= 9.1, '4 秒时仍只有 1 次储存（13 秒冷却回充中）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
+  await adv(9500);
   s = await snap();
-  ok(s.skillCharges[0] === 2 && s.cd.special[0] === 0, '14 秒后回充第 2 次储存（至多 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
+  ok(s.skillCharges[0] === 2 && s.cd.special[0] === 0, '13 秒后回充第 2 次储存（至多 2 次）', { ch: s.skillCharges[0], cd: s.cd.special[0] });
   await startSolo('ram');
   await ev('window.__debug.setOrbTimer(999)');
   await setupTarget(6, 720, 450, false);
   await ev('(function(){ const d=window.__debug; d.setStatus(6, "stunT", 0); d.giveTo(6); return 1; })()');
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
-  ok(r === true && s.players[0].ramT > 0.5 && s.cd.special[0] > 13.4, '沿按键方向发起冲撞并进入 14 秒冷却', { r, ramT: s.players[0].ramT, cd: s.cd.special[0] });
+  ok(r === true && s.players[0].ramT > 0.5 && s.cd.special[0] > 12.4, '沿按键方向发起冲撞并进入 13 秒冷却', { r, ramT: s.players[0].ramT, cd: s.cd.special[0] });
   ok(s.skillMaxCharges[0] === 2 && s.skillCharges[0] === 0, '狂暴冲撞最多储存 2 次，首次释放消耗回合起始的 1 次（剩 0 次）', { ch: s.skillCharges, max: s.skillMaxCharges });
   const rx0 = s.players[0].x;
   await adv(350);
@@ -1024,7 +1177,7 @@ async function setupTarget(i, x, y, stunned) {
   s = await snap();
   const rx1 = s.players[0].x;
   const ramD1 = rx1 - 300;
-  ok(s.players[0].ramT === 0 && ramD1 > 330 && ramD1 < 390, '第一次冲撞位移约 364 像素', { from: 300, to: rx1, d: ramD1 });
+  ok(s.players[0].ramT === 0 && Math.abs(ramD1 - 504 * 0.65) < 10, '第一次冲撞位移约 328 像素', { from: 300, to: rx1, d: ramD1 });
   // 冲撞刚结束（衔接窗口内）立刻释放第 2 次储存
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(0, "special", { right: true }); })()');
   s = await snap();
@@ -1099,10 +1252,14 @@ async function setupTarget(i, x, y, stunned) {
   await ev('(function(){ const d=window.__debug; d.clearTemp(); d.setOrbTimer(999); d.setBall(300, 450); d.spawnOrb("speed", 700, 450); return 1; })()');
   s = await snap();
   ok(s.orbs.length === 1 && s.orbs[0].type === 'speed', '可在指定位置放置指定类型的增益球', s.orbs);
-  await ev('window.__debug.place(0, 700, 450)');
+  await ev('window.__debug.place(0, 624, 450)');
   await adv(60);
   s = await snap();
-  ok(s.orbs.length === 0 && s.players[0].bSpeedT > 4.7 && s.players[0].bSpeedT <= 5.01, '球员靠近即自动拾取并获得 5 秒移速增益', { orbs: s.orbs.length, bSpeedT: s.players[0].bSpeedT });
+  ok(s.orbInfo.pickR === 75 && s.orbs.length === 1 && s.players[0].bSpeedT === 0, '距球心 76 像素不拾取', s.orbInfo);
+  await ev('window.__debug.place(0, 625, 450)');
+  await adv(60);
+  s = await snap();
+  ok(s.orbs.length === 0 && s.players[0].bSpeedT > 4.7 && s.players[0].bSpeedT <= 5.01, '距球心 75 像素自动拾取并获得 5 秒移速增益', { orbs: s.orbs.length, bSpeedT: s.players[0].bSpeedT });
   ok(s.stats.orbsTaken === 1, '拾取计入 orbsTaken 统计', s.stats.orbsTaken);
   ok(String(s.eventText).indexOf('增益') >= 0 && String(s.eventText).indexOf('疾风之靴') >= 0, '拾取时给出明确的增益提示', s.eventText);
   ok(Math.abs((await ev('window.__debug.speedMul(0)')) - 1.3) < 0.01, '疾风之靴：移动速度 +30%', await ev('window.__debug.speedMul(0)'));
@@ -1396,10 +1553,10 @@ async function setupTarget(i, x, y, stunned) {
   await startVersus('wall', 'ram');
   await ev('(function(){ const d=window.__debug; d.place(0, 520, 450); d.setStatus(0, "stunT", 0); return d.castSkill(0, "special"); })()');
   s = await snap();
-  ok(s.cd.special[0] > 11.4 && s.cd.special[1] > 13.4 && s.skillCharges[1] === 1 && s.players[5].ramT === 0, 'P1 施放不影响 P2 冷却与回合起始的 1 次储存', { cd: s.cd, ch: s.skillCharges });
+  ok(s.cd.special[0] > 11.4 && s.cd.special[1] > 12.4 && s.skillCharges[1] === 1 && s.players[5].ramT === 0, 'P1 施放不影响 P2 冷却与回合起始的 1 次储存', { cd: s.cd, ch: s.skillCharges });
   r = await ev('(function(){ const d=window.__debug; return d.castSkill(5, "special", { right: true }); })()');
   s = await snap();
-  ok(r === true && s.cd.special[1] > 13.4 && s.cd.special[0] > 11.0, 'P2 独立进入自己的冷却', s.cd);
+  ok(r === true && s.cd.special[1] > 12.4 && s.cd.special[0] > 11.0, 'P2 独立进入自己的冷却', s.cd);
 
   // 赛前设置：面板与技能选择
   await ev('(function(){ const d=window.__debug; d.goMenu(); d.setMode(true); d.openSetup("versus"); return 1; })()');
