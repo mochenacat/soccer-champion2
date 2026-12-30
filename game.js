@@ -533,6 +533,7 @@
   }
   // 消耗 1 次储存；消耗后若未满且当前没有回充计时，则开始按技能冷却回充下一次
   function useSpecialCharge(team, def) {
+    playFx('skill');
     const mx = maxChargesOfTeam(team);
     const c = specialChargesOf(team);
     state.charges.special[team] = Math.max(0, c - 1);
@@ -1817,6 +1818,12 @@
   function onKeyDown(e) {
     const code = e.code;
     noteKeyboardUse(code);
+    if (state.screen === 'sound') {
+      if (!e.repeat && code === 'Escape') { e.preventDefault(); closeSound(); }
+      return;
+    }
+    if (e.target && e.target.matches && e.target.matches('#btn-sound, #btn-pause-sound') &&
+        (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) return;
     if (capture) {
       e.preventDefault();
       if (!e.repeat) handleCaptureKey(code);
@@ -2056,6 +2063,7 @@
   }
 
   function beginPlay() {
+    playFx('whistle');
     state.phase = 'play';
     state.phaseT = 0;
     const taker = players[state.kickoffTeam * TEAM_N + 3];
@@ -3262,6 +3270,7 @@
         state.cd.basic[p.team] = BASIC_CD;
         state.stats.dashes++; state.stats.skillCasts++;
         spawnDashBurst(p.x, p.y, ix, iy);
+        playFx('dash');
         state.shake = Math.max(state.shake, 3);
         return true;
       }
@@ -3273,6 +3282,7 @@
       p.flash = 0.25;
       state.cd.basic[p.team] = BASIC_CD;
       state.stats.slides++; state.stats.skillCasts++;
+      playFx('slide');
       spawnSlideDirt(p, 10);
       spawnRing(p.x, p.y, 6, 40, 0.22, 'rgba(217, 119, 6, 0.85)', 3);
       return true;
@@ -3559,6 +3569,7 @@
     state.shake = Math.max(state.shake, powerShot ? 11 : ((state.mode === 'versus' || p.team === 0) ? 3 + 5 * ch : 2 + 2 * ch));
     state.zoomPunch = Math.max(state.zoomPunch, powerShot ? 0.055 : 0.012 + 0.018 * ch);
     spawnKick(ball.x, ball.y, powerShot ? 9 : 5);
+    playFx(powerShot ? 'power' : 'shot');
     if (powerShot) {
       state.stats.powerShots++;
       state.flash = Math.max(state.flash, 0.26);
@@ -3586,6 +3597,7 @@
     p.pickupCd = 0.30; p.flash = 0.2; p.kickT = 0.18;
     p.dashT = 0;
     spawnKick(ball.x, ball.y, 3);
+    playFx('pass');
   }
 
   function doPass(p, aimX, aimY) {
@@ -4431,6 +4443,7 @@
     if (Math.abs(ix) > 0.15) p.face = ix > 0 ? 1 : -1;
     p.tackleCd = Math.max(p.tackleCd, SLIDE_TIME + 0.12);
     p.flash = 0.25;
+    playFx('slide');
     spawnSlideDirt(p, 10);
     spawnRing(p.x, p.y, 6, 40, 0.22, 'rgba(217, 119, 6, 0.85)', 3);
     state.aiFoulPlan = -2;
@@ -4670,6 +4683,7 @@
       if (dist <= step + 3) {
         foul.refX = foul.refTx; foul.refY = foul.refTy;
         foul.stage = 1; foul.whistleT = 0;
+        playFx('whistle');
         foul.face = foul.spotX >= foul.refX ? 1 : -1;
         showEvent('犯规，点球', true);
         state.eventT = Math.max(state.eventT, FOUL_REVIEW_TIME - foul.t + 0.25); // 提示一路延续到点球画面，不中途闪烁
@@ -4800,6 +4814,7 @@
   // 七、比赛流程
   // ======================================================================
   function scoreGoal(team, ownGoal) {
+    playFx('goal');
     const own = !!ownGoal;
     state.score[team] += 1;
     state.winner = team;
@@ -5320,9 +5335,11 @@
     state.zoomPunch = Math.max(state.zoomPunch, 0.02);
     state.shake = Math.max(state.shake, 6);
     spawnKick(ball.x, ball.y, 8);
+    playFx('shot');
   }
 
   function registerPenGoal() {
+    playFx('goal');
     const shooterTeam = pen.shooterTeam;
     const gx = attackGoalX(shooterTeam);
     pen.lastResult = 1;
@@ -7944,7 +7961,7 @@
   // ---- 手柄：面板导航焦点（用 class 标记，不依赖浏览器 DOM 焦点，避免抢走键盘焦点）----
   function isMenuScreen() {
     const s = state.screen;
-    return s === 'menu' || s === 'setup' || s === 'pause' || s === 'result' || s === 'champion' || s === 'versusEnd' || s === 'draw' || s === 'penEnd' || s === 'keys';
+    return s === 'menu' || s === 'sound' || s === 'setup' || s === 'pause' || s === 'result' || s === 'champion' || s === 'versusEnd' || s === 'draw' || s === 'penEnd' || s === 'keys';
   }
   function activePanelEl() {
     if (!dom || !dom.panels) return null;
@@ -7977,7 +7994,7 @@
   function padVisibleControls() {
     const panel = activePanelEl();
     if (!panel) return [];
-    const els = panel.querySelectorAll('button, select, input[type="checkbox"]');
+    const els = panel.querySelectorAll('button, select, input[type="checkbox"], input[type="range"]');
     return Array.from(els).filter(function (el) { return !el.disabled && el.getClientRects().length; });
   }
   function padSetFocus(el) {
@@ -8003,6 +8020,11 @@
     padNavSync();
     const cur = padSys.nav.focus;
     if (!cur) return;
+    if (cur.type === 'range' && (dir === 'left' || dir === 'right')) {
+      cur.value = Number(cur.value) + (dir === 'left' ? -5 : 5);
+      cur.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     // 技能网格独立滚动。把所有行按比例排在网格内，避免屏幕外的卡片与模式、开始按钮重叠。
     const grid = dom.skillGrid;
     const box = grid && grid.getBoundingClientRect();
@@ -8061,6 +8083,7 @@
     const s = state.screen;
     if (s === 'setup') closeSetup();
     else if (s === 'keys') closeKeyPanel();
+    else if (s === 'sound') closeSound();
     else if (s === 'pause') togglePause();
     else if (s === 'draw' || s === 'champion' || s === 'versusEnd' || s === 'penEnd') goMenu();
   }
@@ -8070,6 +8093,7 @@
     if (s === 'playing') togglePause();
     else if (s === 'pause') togglePause();
     else if (s === 'keys') closeKeyPanel();
+    else if (s === 'sound') closeSound();
     else if (s === 'menu') openSetup('solo');
     else if (s === 'setup') confirmSetupStart();
     else if (s === 'result' || s === 'champion' || s === 'versusEnd' || s === 'draw' || s === 'penEnd') primaryAction();
@@ -9060,6 +9084,130 @@
     snapshot: function () { return buildSnapshot(); },
   };
 
+  // 短促的球场音效按事件合成。音频未获授权或不可用时，比赛照常运行。
+  const SOUND_STORE = 'sc2.sound.v1';
+  const sound = { volume: 60, mute: false, ui: true };
+  let soundFrom = 'menu', audioCtx = null, audioOut = null, noiseBuffer = null;
+  function unlockAudio() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio || sound.mute || !sound.volume) return;
+    try {
+      if (!audioCtx) {
+        audioCtx = new Audio();
+        audioOut = audioCtx.createGain();
+        audioOut.gain.value = sound.volume / 100;
+        audioOut.connect(audioCtx.destination);
+        noiseBuffer = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * 0.32), audioCtx.sampleRate);
+        const samples = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+    } catch (_) { /* 部分浏览器限制自动播放 */ }
+  }
+
+  // 噪声经过带通滤波模拟擦地和触球，振荡器负责哨声与低频冲击。
+  function pulse(type, startHz, endHz, duration, level, delay) {
+    const t = audioCtx.currentTime + (delay || 0);
+    const gain = audioCtx.createGain();
+    const noise = type === 'noise';
+    const src = noise ? audioCtx.createBufferSource() : audioCtx.createOscillator();
+    const node = noise ? audioCtx.createBiquadFilter() : src;
+    if (noise) {
+      src.buffer = noiseBuffer;
+      node.type = 'bandpass';
+      src.connect(node);
+    } else src.type = type;
+    node.frequency.setValueAtTime(startHz, t);
+    node.frequency.exponentialRampToValueAtTime(endHz, t + duration);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(level, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    node.connect(gain);
+    gain.connect(audioOut);
+    src.start(t);
+    src.stop(t + duration + 0.005);
+  }
+  function playFx(id) {
+    if (!audioCtx || !audioOut || sound.mute || !sound.volume || (id === 'ui' && !sound.ui)) return;
+    try {
+      switch (id) {
+        case 'ui': pulse('sine', 820, 460, 0.065, 0.13); break;
+        case 'whistle':
+          pulse('sine', 2110, 2320, 0.36, 0.09);
+          pulse('sine', 2160, 2380, 0.29, 0.055);
+          break;
+        case 'pass': case 'shot': case 'power':
+          pulse('noise', 1600, 260, 0.095, id === 'pass' ? 0.19 : 0.42);
+          pulse('sine', id === 'pass' ? 170 : 135, 48, id === 'pass' ? 0.13 : 0.23, id === 'pass' ? 0.31 : 0.56);
+          if (id === 'power') pulse('noise', 470, 90, 0.31, 0.52, 0.035);
+          break;
+        case 'slide': pulse('noise', 3900, 560, 0.31, 0.28); break;
+        case 'dash': pulse('noise', 420, 3400, 0.24, 0.39); break;
+        case 'skill': pulse('triangle', 260, 1200, 0.23, 0.24); break;
+        case 'goal':
+          pulse('triangle', 330, 920, 0.29, 0.27);
+          pulse('sine', 860, 1160, 0.54, 0.19, 0.14);
+          break;
+      }
+    } catch (_) { /* 音频设备丢失时不中断比赛 */ }
+  }
+
+  function closeSound() {
+    state.screen = soundFrom;
+    showPanel(soundFrom);
+  }
+  function initSound() {
+    const volume = document.getElementById('sound-volume');
+    const mute = document.getElementById('sound-mute');
+    const ui = document.getElementById('sound-ui');
+    const output = document.getElementById('volume-label');
+    const notice = document.getElementById('sound-note');
+    try {
+      const saved = JSON.parse(localStorage.getItem(SOUND_STORE) || '{}');
+      if (Number.isFinite(saved.volume)) sound.volume = clamp(saved.volume, 0, 100);
+      sound.mute = saved.mute === true;
+      sound.ui = saved.ui !== false;
+    } catch (_) { /* 沿用默认值 */ }
+    volume.value = sound.volume;
+    mute.checked = sound.mute;
+    ui.checked = sound.ui;
+    output.value = sound.volume + '%';
+    function update() {
+      sound.volume = Number(volume.value);
+      sound.mute = mute.checked;
+      sound.ui = ui.checked;
+      output.value = sound.volume + '%';
+      unlockAudio();
+      if (audioOut) audioOut.gain.value = sound.mute ? 0 : sound.volume / 100;
+      refreshNotice();
+      try { localStorage.setItem(SOUND_STORE, JSON.stringify(sound)); } catch (_) { /* 仅本次生效 */ }
+    }
+    function refreshNotice() {
+      if (!window.AudioContext && !window.webkitAudioContext) notice.textContent = '当前浏览器不支持音效，可继续静音游戏。';
+      else if (sound.mute || !sound.volume) notice.textContent = sound.mute ? '已静音，取消勾选后可试听。' : '音量为零，调高音量后可试听。';
+      else if (!audioCtx || audioCtx.state === 'suspended') notice.textContent = '点击页面或按键盘上的任意键启用声音。';
+      else notice.textContent = '音量调整即时生效，设置保存在本机。';
+    }
+    function open() {
+      soundFrom = state.screen;
+      state.screen = 'sound';
+      showPanel('sound');
+      refreshNotice();
+    }
+    bind(window, 'pointerdown', unlockAudio, true);
+    bind(window, 'keydown', unlockAudio, true);
+    bind(document, 'click', function (e) {
+      if (e.target.closest && e.target.closest('button:not(#sound-preview)')) playFx('ui');
+    });
+    bind(document.getElementById('btn-sound'), 'click', open);
+    bind(document.getElementById('btn-pause-sound'), 'click', open);
+    bind(volume, 'input', update);
+    bind(mute, 'change', update);
+    bind(ui, 'change', update);
+    bind(document.getElementById('sound-preview'), 'click', function () { unlockAudio(); refreshNotice(); playFx('shot'); });
+    bind(document.getElementById('sound-back'), 'click', closeSound);
+  }
+
   // ---- 监听注册表：注册与摘除一一对应 ----
   const listeners = [];
 
@@ -9076,7 +9224,11 @@
     listeners.length = 0;
   }
 
-  window.__dispose = unbindAll;
+  window.__dispose = function () {
+    unbindAll();
+    if (audioCtx) audioCtx.close().catch(function () {});
+    audioCtx = audioOut = noiseBuffer = null;
+  };
 
   function init() {
     dom = {
@@ -9084,6 +9236,7 @@
       overlay: document.getElementById('overlay'),
       panels: {
         menu: document.getElementById('panel-menu'),
+        sound: document.getElementById('panel-sound'),
         setup: document.getElementById('panel-setup'),
         pause: document.getElementById('panel-pause'),
         result: document.getElementById('panel-result'),
@@ -9322,6 +9475,7 @@
       })(dom.keyBtns[k]);
     }
 
+    initSound();
     state.primary = 'start';
     showPanel('menu');
     requestAnimationFrame(frame);

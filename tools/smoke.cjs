@@ -47,5 +47,6 @@ const URL = gameUrl();
   console.log('SMOKE pass=' + (ids.length - failed.length) + ' fail=' + failed.length);
   if (failed.length) console.error('施放失败:', failed.join(','));
   if (failed.length || errors.length) process.exitCode = 1;
+  await require('./test-audio.cjs')(cdp);
   cdp.close();
 })().catch((e) => { console.error('ERR', e); process.exit(1); });

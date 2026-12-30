@@ -694,6 +694,19 @@ async function startSolo(skillId, x, y) {
 
   await secondInput([0, 0], [9]);
   await secondInput([1, 0]); await secondInput([1, 0]);
+  s = await secondInput([1, 0]);
+  ok(s.pad.navFocus === 'btn-pause-sound', '第二只手柄可从暂停进入声音设置', s.pad.navFocus);
+  s = await secondInput([0, 0], [0]);
+  ok(s.screen === 'sound' && s.pad.navFocus === 'sound-back', '声音设置默认选中返回按钮', s.screen);
+  for (let i = 0; i < 3; i++) s = await secondInput([0, -1]);
+  const level = () => ev('document.getElementById("sound-volume").valueAsNumber');
+  const initial = await level();
+  await secondInput([-1, 0]);
+  ok(s.pad.navFocus === 'sound-volume' && await level() === initial - 5, '摇杆左移降低音量', s.pad.navFocus);
+  await secondInput([1, 0]);
+  s = await secondInput([0, 0], [1]);
+  ok(s.screen === 'pause' && await level() === initial, '恢复音量后 B 回到暂停，比赛未继续', s.screen);
+  await secondInput([1, 0]); await secondInput([1, 0]);
   s = await secondInput([0, 0], [0]);
   ok(s.screen === 'menu' && s.pad.slots.join() === '0,1', '单人结束后双人手柄分配顺序不变', s.pad.slots);
   for (let i = 0; i < 4 && !s.pad.navFocus.startsWith('btn-pen-'); i++) s = await secondInput([0, -1]);
