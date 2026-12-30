@@ -123,7 +123,7 @@ async function run() {
     }
     if (!port) throw new Error('等待浏览器调试端口超时，请检查 CHROME_PATH');
     const env = { ...process.env, GAME_HTTP_PORT: String(server.address().port), GAME_CDP_PORT: String(port) };
-    for (const file of ['smoke.cjs', 'test-skill-mode.cjs', 'test-gamepad.cjs']) {
+    for (const file of ['smoke.cjs', 'test-match-formats.cjs', 'test-skill-mode.cjs', 'test-gamepad.cjs']) {
       if (signal.aborted) return;
       console.log('\n--- ' + file + ' ---');
       test = spawn(process.execPath, [path.join(__dirname, file)], { env, stdio: 'inherit', timeout: 120000 });

@@ -77,6 +77,10 @@
     { sec: 120, name: '120 秒', desc: '长局：适合认真分胜负' },
   ];
   const VERSUS_TIME_DEF = 90;
+  const FORMAT_LIMITS = {
+    timed: { max: 3600, step: 10, unit: '秒', label: '每场时长' },
+    race: { max: 99, step: 1, unit: '球', label: '获胜所需进球数' },
+  };
 
   // 16 队锦标赛：四轮淘汰赛（16 强 → 8 强 → 半决赛 → 决赛）
   const ROUNDS = [
@@ -132,6 +136,21 @@
       time: sec, f: c.f, shotErrMul: c.shotErrMul, penErr: c.penErr, penReact: c.penReact, penRead: c.penRead,
       power0: c.power0, power1: c.power1, body: c.body, ring: c.ring, text: c.text,
     };
+  }
+
+  // 每次开赛、晋级或调整难度时，根据同一份赛前选择生成比赛规则。
+  function makeMatchCfg(mode, round) {
+    const cfg = mode === 'versus' ? makeVersusCfg(state.versusTime) : makeCfg(round, state.difficulty);
+    const prefs = state.formatPrefs[mode];
+    cfg.format = prefs.format;
+    cfg.targetGoals = prefs.format === 'race' ? prefs.race : 0;
+    if (cfg.targetGoals) cfg.time = 0;
+    else if (prefs.format === 'timed') cfg.time = prefs.timed;
+    return cfg;
+  }
+
+  function matchRuleText() {
+    return state.cfg.targetGoals ? '先得 ' + state.cfg.targetGoals + ' 球获胜' : state.cfg.time + ' 秒';
   }
 
   // 单人点球 / 双人点球共用的展示配置（不改变比赛 cfg 的比分语义）
@@ -653,6 +672,10 @@
     round: 0,
     difficulty: DIFF_DEFAULT,
     versusTime: VERSUS_TIME_DEF,
+    formatPrefs: {
+      solo: { format: 'standard', timed: 120, race: 3 },
+      versus: { format: 'standard', timed: 120, race: 3 },
+    },
     versusKick: 0,
     skillMode: true,            // 比赛模式：true 技能模式（疾跑/滑铲 + 携带 1 个独特技能）/ false 普通模式（仅疾跑/滑铲）
     skillSel: [0, 0, 0],        // 携带独特技能下标：[单人征程, 双人 P1, 双人 P2]（默认 0 = 冰晶壁垒）
@@ -1830,6 +1853,11 @@
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 输入时长时数字键不触发全屏。Tab 聚焦规则按钮后可用空格或回车选择。
+    if (state.screen === 'setup') {
+      if (e.target === dom.formatValue && !['Escape', 'Enter', 'NumpadEnter'].includes(code)) return;
+      if (e.target.tagName === 'BUTTON' && e.target.closest('#format-row') && ['Space', 'Enter', 'NumpadEnter'].includes(code)) return;
+    }
     // 全局快捷键（默认 1 暂停 / 2 全屏，可自定义）：优先于球员操作键处理；Esc 始终可以暂停
     if (isGlobalKey('fullscreen', code)) { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
     // 赛前设置面板：Esc 返回主菜单，Enter / 空格开始比赛，其余操作键不生效
@@ -4770,7 +4798,7 @@
     state.tick = (state.tick + 1) | 0;
 
     // 回合计时：平局不再强制金球，改为弹出「点球大战 / 金球加时」二选一
-    if (!state.golden) {
+    if (!state.golden && !state.cfg.targetGoals) {
       state.timeLeft -= dt;
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
@@ -4827,7 +4855,10 @@
   }
 
   function afterGoal() {
-    if (state.golden) { endMatch(); return; }
+    if (state.golden || (state.cfg.targetGoals && state.score[state.winner] >= state.cfg.targetGoals)) {
+      endMatch();
+      return;
+    }
     // 得分后的开球准备同样把主控留在最靠前的前锋（不会在 setupKickoff 里被重置回后卫）
     setupKickoff(state.winner === 0 ? 1 : 0, true);
   }
@@ -4875,7 +4906,7 @@
   function startMatch(round) {
     state.mode = 'solo';
     state.round = round;
-    state.cfg = makeCfg(round, state.difficulty);
+    state.cfg = makeMatchCfg('solo', round);
     applyTeamColors();
     state.timeLeft = state.cfg.time;
     state.score[0] = 0; state.score[1] = 0;
@@ -4897,7 +4928,7 @@
     state.versusKick = 1 - state.versusKick;
     state.mode = 'versus';
     state.round = -1;
-    state.cfg = makeVersusCfg(state.versusTime);
+    state.cfg = makeMatchCfg('versus');
     applyTeamColors();
     state.timeLeft = state.cfg.time;
     state.score[0] = 0; state.score[1] = 0;
@@ -4950,7 +4981,7 @@
     state.difficulty = id;
     try { window.localStorage.setItem(DIFF_KEY, id); } catch (err) { /* 忽略 */ }
     if (state.mode === 'solo' && state.round >= 0 && (state.screen === 'playing' || state.screen === 'pause' || state.screen === 'menu')) {
-      state.cfg = makeCfg(state.round, id);
+      state.cfg = state.screen === 'menu' ? makeCfg(state.round, id) : makeMatchCfg('solo', state.round);
       applyTeamColors();
       if (state.screen === 'pause') refreshPauseInfo();
     }
@@ -4964,7 +4995,7 @@
     }
     const n0 = state.mode === 'versus' ? 'P1 ' + TEAM0 : TEAM0;
     const n1 = state.mode === 'versus' ? 'P2 ' + state.cfg.opp : state.cfg.opp;
-    dom.pauseInfo.textContent = state.cfg.label + ' · ' + n0 + ' ' + state.score[0] + ' : ' + state.score[1] + ' ' + n1 + ' · ' + modeSummaryText();
+    dom.pauseInfo.textContent = state.cfg.label + ' · ' + matchRuleText() + ' · ' + n0 + ' ' + state.score[0] + ' : ' + state.score[1] + ' ' + n1 + ' · ' + modeSummaryText();
   }
 
   function modeSummaryText() {
@@ -5148,7 +5179,7 @@
     state.mode = 'penalty';
     state.phase = 'penReady';
     state.winner = -1;
-    state.golden = false;
+    if (context !== 'match') state.golden = false;
     state.charging = false; state.charge = 0;
     state.charging2 = false; state.charge2 = 0;
     state.flash = 0; state.shake = 0; state.zoomPunch = 0;
@@ -5461,8 +5492,7 @@
       state.score[shooterTeam] += 1;
       state.winner = shooterTeam;
       if (mode === 'solo' && shooterTeam === 0) { state.coins += GOAL_COINS; state.matchCoins += GOAL_COINS; }
-      if (state.golden) { endMatch(); return; }
-      setupKickoff(1 - shooterTeam, true);
+      afterGoal();
       return;
     }
     if (res === 3 || res === 4) {
@@ -7343,6 +7373,9 @@
         else c.fillText(state.winner === 0 ? '对手乌龙球！' : '乌龙球！', cx, by + 45 * u);
       } else if (vs) c.fillText(state.winner === 0 ? 'P1 进球！' : 'P2 进球！', cx, by + 45 * u);
       else c.fillText(state.winner === 0 ? '进球！' : '对手进球', cx, by + 45 * u);
+    } else if (cfg.targetGoals) {
+      c.fillStyle = '#a5f3fc';
+      c.fillText(matchRuleText(), cx, by + 45 * u);
     } else {
       const t = Math.max(0, Math.ceil(state.timeLeft));
       const mm = Math.floor(t / 60), ss = t % 60;
@@ -7365,7 +7398,7 @@
       c.fillStyle = '#93c5fd'; c.fillText('P1', lx + 14 * u, ly + 39 * u);
       c.fillStyle = '#e2e8f0'; c.fillText('对', lx + 38 * u, ly + 39 * u);
       c.fillStyle = '#fca5a5'; c.fillText('P2', lx + 54 * u, ly + 39 * u);
-      c.fillStyle = '#f8fafc'; c.fillText('· ' + cfg.time + ' 秒', lx + 78 * u, ly + 39 * u);
+      c.fillStyle = '#f8fafc'; c.fillText('· ' + (cfg.targetGoals ? '不限时' : matchRuleText()), lx + 78 * u, ly + 39 * u);
     } else {
       drawCoin(c, lx + 21 * u, ly + 38 * u, 6.5 * u);
       c.fillStyle = '#f8fafc'; c.fillText('金币 ' + state.coins, lx + 33 * u, ly + 39 * u);
@@ -7381,7 +7414,7 @@
     c.fillText(vs ? '对战规则' : '球队强化', rx + 14 * u, ly + 17 * u);
     c.font = 'bold ' + (12.5 * u) + 'px ' + FONT;
     c.fillStyle = '#f8fafc';
-    if (vs) c.fillText('平局：点球 / 金球', rx + 14 * u, ly + 39 * u);
+    if (vs) c.fillText(cfg.targetGoals ? matchRuleText() : '平局：点球 / 金球', rx + 14 * u, ly + 39 * u);
     else c.fillText('强化 ' + totalUpgradeLv() + ' / ' + (UP_COUNT * UP_MAX) + ' 级', rx + 14 * u, ly + 39 * u);
 
     // 比赛模式标识：普通模式 / 技能模式 + 携带技能
@@ -8196,8 +8229,39 @@
     for (let i = 0; i < VERSUS_TIMES.length; i++) if (VERSUS_TIMES[i].sec === sec) ok = true;
     if (!ok) return;
     state.versusTime = sec;
+    state.formatPrefs.versus.format = 'standard';
     try { window.localStorage.setItem(TIME_KEY, String(sec)); } catch (err) { /* 忽略 */ }
     refreshVersusTimeUI();
+  }
+
+  function refreshFormatUI() {
+    const prefs = state.formatPrefs[state.setupKind];
+    const limits = FORMAT_LIMITS[prefs.format];
+    for (const btn of dom.formatBtns) btn.setAttribute('aria-pressed', String(btn.dataset.format === prefs.format));
+    dom.formatEditor.classList.toggle('hidden', !limits);
+    dom.formatValue.disabled = !limits;
+    if (!limits) {
+      dom.formatDesc.textContent = state.setupKind === 'versus'
+        ? '主菜单预设 ' + state.versusTime + ' 秒，平局可选点球或金球'
+        : '按轮次计时，平局可选点球或金球';
+      return;
+    }
+    dom.formatValue.max = limits.max;
+    dom.formatValue.value = prefs[prefs.format];
+    dom.formatValue.setAttribute('aria-label', limits.label + '（' + limits.unit + '）');
+    dom.formatUnit.textContent = limits.unit;
+    dom.formatMinus.setAttribute('aria-label', '减少 ' + limits.step + ' ' + limits.unit);
+    dom.formatPlus.setAttribute('aria-label', '增加 ' + limits.step + ' ' + limits.unit);
+    dom.formatDesc.textContent = prefs.format === 'race'
+      ? '不限时，先达到目标者获胜（1–' + limits.max + ' 球）'
+      : '每场 1–' + limits.max + ' 秒，平局可选点球或金球';
+  }
+
+  function adjustFormatValue(direction) {
+    const prefs = state.formatPrefs[state.setupKind];
+    const limits = FORMAT_LIMITS[prefs.format];
+    prefs[prefs.format] = clamp(prefs[prefs.format] + direction * limits.step, 1, limits.max);
+    refreshFormatUI();
   }
 
   // ---- 比赛模式 / 携带技能选择 ----
@@ -8283,6 +8347,7 @@
     state.skillTarget = state.setupKind === 'versus' ? 1 : 0;
     state.screen = 'setup';
     clearInput();
+    refreshFormatUI();
     refreshModeUI();
     showPanel('setup');
   }
@@ -8296,6 +8361,7 @@
 
   function confirmSetupStart() {
     if (state.screen !== 'setup') return;
+    if (!dom.formatValue.reportValidity()) return;
     if (state.setupKind === 'versus') startVersus();
     else newRun();
   }
@@ -8398,7 +8464,7 @@
 
   function fillResult(win) {
     const cfg = state.cfg;
-    dom.resEyebrow.textContent = cfg.label + ' · 完场 · 难度：' + diffName(state.difficulty) + (state.penNote ? ' · 点球决胜' : '') + ' · ' + modeSummaryText();
+    dom.resEyebrow.textContent = cfg.label + ' · 完场 · ' + matchRuleText() + ' · 难度：' + diffName(state.difficulty) + (state.penNote ? ' · 点球决胜' : '') + ' · ' + modeSummaryText();
     dom.resTitle.textContent = win ? '胜利！' : '惜败';
     dom.resTitle.className = win ? 'win' : 'lose';
     dom.resScore.textContent = TEAM0 + ' ' + state.score[0] + ' : ' + state.score[1] + ' ' + cfg.opp;
@@ -8424,7 +8490,7 @@
 
   function fillChampion() {
     dom.champScore.textContent = '决赛  ' + TEAM0 + ' ' + state.score[0] + ' : ' + state.score[1] + ' ' + state.cfg.opp;
-    dom.champEyebrow.textContent = '16 队锦标赛 · 四轮全胜 · 难度：' + diffName(state.difficulty) + (state.penNote ? ' · 决赛点球决胜' : '') + ' · ' + modeSummaryText();
+    dom.champEyebrow.textContent = '16 队锦标赛 · 四轮全胜 · ' + matchRuleText() + ' · 难度：' + diffName(state.difficulty) + (state.penNote ? ' · 决赛点球决胜' : '') + ' · ' + modeSummaryText();
     dom.champCoins.textContent = '金币结余 ' + state.coins + ' · 强化总等级 ' + totalUpgradeLv() + ' / ' + (UP_COUNT * UP_MAX) + (state.penNote ? ' ｜ ' + state.penNote : '');
   }
 
@@ -8443,7 +8509,7 @@
     if (state.penNote) {
       dom.vsNote.textContent = state.penNote + ' · 常规时间 ' + state.score[0] + ' : ' + state.score[1] + ' · 本场 ' + state.cfg.time + ' 秒';
     } else {
-      dom.vsNote.textContent = (state.golden ? '金球制胜 · ' : '') + 'P1 操控蓝鲸 FC（左，蓝），P2 操控赤焰王朝（右，红） · 本场 ' + state.cfg.time + ' 秒';
+      dom.vsNote.textContent = (state.golden ? '金球制胜 · ' : '') + 'P1 操控蓝鲸 FC（左，蓝），P2 操控赤焰王朝（右，红） · ' + matchRuleText();
     }
   }
 
@@ -8610,6 +8676,7 @@
       screen: state.screen, mode: state.mode, phase: state.phase, golden: state.golden,
       paused: state.screen === 'pause', drawChoice: state.screen === 'draw',
       kickoff: state.kickoffTeam, versusTime: state.versusTime,
+      matchFormat: state.cfg.format || 'standard', targetGoals: state.cfg.targetGoals || 0, matchTime: state.cfg.time,
       keys: {
         solo: keyMapOf('solo'), p1: keyMapOf('p1'), p2: keyMapOf('p2'), global: keyMapOf('global'),
         custom: { solo: !!keyCustom.solo, p1: !!keyCustom.p1, p2: !!keyCustom.p2, global: !!keyCustom.global },
@@ -9096,6 +9163,13 @@
       btnStart: document.getElementById('btn-start'),
       btnVersus: document.getElementById('btn-versus'),
       setupEyebrow: document.getElementById('setup-eyebrow'),
+      formatBtns: document.querySelectorAll('#format-row [data-format]'),
+      formatEditor: document.getElementById('format-editor'),
+      formatValue: document.getElementById('format-value'),
+      formatUnit: document.getElementById('format-unit'),
+      formatMinus: document.getElementById('format-minus'),
+      formatPlus: document.getElementById('format-plus'),
+      formatDesc: document.getElementById('format-desc'),
       btnSetupStart: document.getElementById('btn-setup-start'),
       btnSetupBack: document.getElementById('btn-setup-back'),
       btnPenSolo: document.getElementById('btn-pen-solo'),
@@ -9292,6 +9366,18 @@
         bind(btn, 'click', function () { if (state.screen === 'menu') setVersusTime(Number(btn.dataset.time)); });
       })(dom.timeBtns[k]);
     }
+    for (const btn of dom.formatBtns) {
+      bind(btn, 'click', function () {
+        state.formatPrefs[state.setupKind].format = btn.dataset.format;
+        refreshFormatUI();
+      });
+    }
+    bind(dom.formatValue, 'input', function () {
+      const prefs = state.formatPrefs[state.setupKind];
+      if (dom.formatValue.validity.valid) prefs[prefs.format] = dom.formatValue.valueAsNumber;
+    });
+    bind(dom.formatMinus, 'click', function () { adjustFormatValue(-1); });
+    bind(dom.formatPlus, 'click', function () { adjustFormatValue(1); });
     if (dom.btnModeNormal) bind(dom.btnModeNormal, 'click', function () { if (state.screen === 'setup') setSkillMode(false); });
     if (dom.btnModeSkill) bind(dom.btnModeSkill, 'click', function () { if (state.screen === 'setup') setSkillMode(true); });
     for (let k = 0; k < dom.skillTargetBtns.length; k++) {
