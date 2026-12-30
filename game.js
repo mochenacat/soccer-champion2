@@ -564,6 +564,7 @@
     for (let i = 0; i < METEOR_ZONE_MAX; i++) meteorZones[i].active = false;
     for (let i = 0; i < ZAP_MAX; i++) zaps[i].active = false;
     for (let i = 0; i < ORB_MAX; i++) orbs[i].active = false;
+    ball.passTo = -1;
     ball.homingT = 0; ball.homingX = 0; ball.homingY = 0; ball.powerStrike = false; ball.passSafe = false;
     state.stopT = 0; state.stopTeam = 0;
     state.buffCdT[0] = 0; state.buffCdT[1] = 0;
@@ -791,6 +792,7 @@
   const ball = {
     x: CX, y: CY, vx: 0, vy: 0,
     owner: null, lastTeam: 0, lastTouch: null,
+    passTo: -1,                            // 仅提示 AI 迎球，不改变轨迹、拾取或操控权
     isShot: false, shotFresh: false, speed2: 0, rot: 0,
     power: 0, powerT: 0, parryT: 0, fxAcc: 0,
     powerStrike: false,                    // 蓄力重炮：只能被门将防守（不被场地球员 / 冰墙阻挡）
@@ -2083,6 +2085,7 @@
     if (p.isClone) p.decideT = Math.min(p.decideT, 0.12);   // 幻影接球后更快做出传 / 射 / 带决定
     // 刚拿到球有 0.28 秒护球时间，避免中场「一碰就丢」的乒乓；稳健传球接球后护球更久
     p.shieldT = safePass ? 1.0 : 0.28;
+    ball.passTo = -1;
     state.gkReleaseT = 0;
     if (p.isGK) {
       p.holdT = 0.85;
@@ -2933,6 +2936,7 @@
         ball.vx -= (1 + WALL_BOUNCE_E) * vn * wnx;
         ball.vy -= (1 + WALL_BOUNCE_E) * vn * wny;
         ball.speed2 = ball.vx * ball.vx + ball.vy * ball.vy;
+        ball.passTo = -1;
         if (wasShot) {
           // 射门被挡：取消射门判定（门将不再扑救），冰墙只挡这一次
           ball.isShot = false; ball.shotFresh = false; ball.powerT = 0; ball.powerStrike = false; ball.power = 0;
@@ -3579,7 +3583,8 @@
     }
   }
 
-  function passBall(p, tx, ty, errRad) {
+  function passBall(p, tx, ty, errRad, receiver = -1) {
+    ball.passTo = receiver;
     // 迷彩球衣：传球不会解除迷彩（只有射门 / 被抢断才现形），否则全队同色迷彩会因一次传球而失效
     const dx = tx - ball.x, dy = ty - ball.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -3600,32 +3605,50 @@
     playFx('pass');
   }
 
-  function doPass(p, aimX, aimY) {
+  function canReceive(p) {
+    return p.active && !frozenByStop(p) && p.stunT <= 0 && p.downT <= 0 &&
+      p.frozenT <= 0 && p.slideT <= 0 && p.ramT <= 0 && (!p.isGK || p.diveState === 0);
+  }
+
+  // 防守球员到传球线段（含接球点）的距离越短，截断风险越高。稳健传球仍按原增益免拦截。
+  function passRisk(p, tx, ty) {
+    if (p.bPassT > 0) return 0;
+    const dx = tx - ball.x, dy = ty - ball.y;
+    const len2 = dx * dx + dy * dy || 1;
+    let gap = 72;
+    for (let i = 0; i < TOTAL_PLAYERS; i++) {
+      const o = players[i];
+      if (o.team === p.team || !canReceive(o)) continue;
+      const x = o.x - ball.x, y = o.y - ball.y;
+      const t = clamp((x * dx + y * dy) / len2, 0, 1);
+      gap = Math.min(gap, Math.hypot(x - dx * t, y - dy * t));
+    }
+    return 1 - gap / 72;
+  }
+
+  function doPass(p, aimX, aimY, aimed) {
     if (ball.owner !== p) return false;
     const lv = state.mode === 'solo' && p.team === 0 ? state.upgrades[2] : 0;
-    const lead = 0.16 + 0.05 * lv;
-    const start = p.team * TEAM_N;
     const dir = attackDir(p.team);
-    let best = -1, bestScore = -GM;
+    let best = -1, bestScore = -GM, tx = 0, ty = 0;
     for (let k = 0; k < TOTAL_PLAYERS; k++) {
       const q = players[k];
-      if (!q.active || q.team !== p.team || q === p) continue;
+      if (q.team !== p.team || q === p || !canReceive(q)) continue;
       const dx = q.x - p.x, dy = q.y - p.y;
       const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < 52) continue;
+      if (d < 48) continue;
       const dot = (dx * aimX + dy * aimY) / d;
-      let score = dot * 2.1 - d / 620 + (q.x - p.x) * dir / 600 * 0.35;
-      if (q.isGK) {
-        if (dot < 0.45) continue;
-        score -= 0.55;
-      }
-      if (score > bestScore) { bestScore = score; best = q.i; }
+      if (q.isGK && dot < 0.45) continue;
+      // 短传少给提前量，长传瞄向队友跑动前方。明确输入方向时优先按指向选人。
+      const lead = Math.min(d / 650, 0.32 + 0.035 * lv);
+      const x = clamp(q.x + q.vx * lead, FIELD.x + 26, FR - 26);
+      const y = clamp(q.y + q.vy * lead, FIELD.y + 26, FB - 26);
+      const score = dot * (aimed ? 3.6 : 2.1) - d / 620 + dx * dir / 1700 -
+        passRisk(p, x, y) * (aimed ? 0.65 : 1.25) - (q.isGK ? 0.55 : 0);
+      if (score > bestScore) { bestScore = score; best = q.i; tx = x; ty = y; }
     }
     if (best < 0) return false;
-    const q = players[best];
-    const tx = clamp(q.x + q.vx * lead, FIELD.x + 26, FR - 26);
-    const ty = clamp(q.y + q.vy * lead, FIELD.y + 26, FB - 26);
-    passBall(p, tx, ty, 0.035 - 0.005 * lv);
+    passBall(p, tx, ty, 0.035 - 0.005 * lv, best);
     return true;
   }
 
@@ -3771,10 +3794,11 @@
       if (ball.owner === p) {
         let ax = inputX(k), ay = inputY(k);
         if (charmed) { ax = -ax; ay = -ay; }
-        if (ax === 0 && ay === 0) { ax = p.dirX; ay = p.dirY; }
+        const aimed = ax !== 0 || ay !== 0;
+        if (!aimed) { ax = p.dirX; ay = p.dirY; }
         const len = Math.sqrt(ax * ax + ay * ay) || 1;
         charging = false; charge = 0;
-        doPass(p, ax / len, ay / len);
+        doPass(p, ax / len, ay / len, aimed);
       } else if (state.stopT > 0) {
         showEvent('时光停滞中无法切换主控球员', false);
       } else {
@@ -3852,6 +3876,7 @@
   // 队友刚把球传出（飞行中的传球）：幻影分身会主动提前接应，对传球响应更灵敏
   function isTeammatePassInFlight(p) {
     return ball.owner === null && !ball.isShot && ball.lastTeam === p.team &&
+      (ball.passTo < 0 || ball.passTo === p.i) &&
       !!ball.lastTouch && ball.lastTouch.team === p.team && ball.lastTouch !== p;
   }
 
@@ -3904,7 +3929,12 @@
   function chaseBall(p, dt) {
     // 幻影分身接应队友传球：更早预判落点、启动更快（响应更灵敏）
     const recv = p.isClone && isTeammatePassInFlight(p);
-    const lead = recv ? CLONE_PASS_LEAD : (p.isClone ? 0.12 : 0.10);
+    let lead = recv ? CLONE_PASS_LEAD : (p.isClone ? 0.12 : 0.10);
+    if (ball.passTo === p.i) {
+      // 向跑动前方的传球线靠拢，再沿线迎球，避免追向球的旧位置而错过横传。
+      const projection = (p.x - ball.x) * ball.vx + (p.y - ball.y) * ball.vy;
+      lead = clamp(projection / (ball.vx * ball.vx + ball.vy * ball.vy || 1) - 0.12, 0, 0.75);
+    }
     let tx = ball.x + ball.vx * lead;
     let ty = ball.y + ball.vy * lead;
     if (ball.owner && ball.owner.team !== p.team) {
@@ -3949,11 +3979,41 @@
     p.tx = bestX; p.ty = bestY;
   }
 
+  // 主控推进时中场斜插，回撤时就近接应；前锋随推进拉开纵深，走边时包抄远端。
+  function chooseSupportRun(p, carrier) {
+    const dir = attackDir(p.team), gx = attackGoalX(p.team);
+    const fw = p.role === 'FW';
+    const ahead = carrier.x + carrier.dvx * 0.38;
+    const wing = carrier.y + carrier.dvy * 0.38;
+    const run = fw ? 285 : (carrier.dvx * dir > 0 ? 90 : -70);
+    const depth = Math.max(fw ? 98 : 220, (gx - ahead) * dir - run);
+    const tx = clamp(gx - dir * depth, FIELD.x + 65, FR - 65);
+    const side = Math.abs(wing - CY) > 65 ? (wing < CY ? 1 : -1) : (p.y < CY ? -1 : 1);
+    const centerY = fw ? CY : wing;
+    let bestScore = -GM;
+    for (const offset of [130, -130, 220, -220]) {
+      const ty = clamp(centerY + side * offset, FIELD.y + 55, FB - 55);
+      const spacing = Math.hypot(tx - carrier.x, ty - carrier.y);
+      let score = -passRisk(carrier, tx, ty) * 220 - Math.abs(ty - p.y) * 0.12;
+      if (offset > 0) score += 70;
+      if (Math.abs(offset) === 130) score += 40;
+      if (spacing < 105) score -= 240;
+      for (const mate of players) {
+        if (!mate.active || mate === p || mate === carrier || mate.team !== p.team) continue;
+        if (Math.hypot(tx - mate.x, ty - mate.y) < 100) score -= 140;
+      }
+      if (score > bestScore) { bestScore = score; p.tx = tx; p.ty = ty; }
+    }
+  }
+
   // 本方控球时的无球跑位（按角色分工）
   function attackSupport(p, dt) {
     const dir = attackDir(p.team), gx = attackGoalX(p.team);
     const sp = aiFieldSpeed(p);
-    if (p.role === 'FW') {
+    if (ball.owner && isHumanCtrlPlayer(ball.owner) && (p.role === 'FW' || p.role === 'MF')) {
+      if (p.aiT <= 0) { chooseSupportRun(p, ball.owner); p.aiT = 0.18; }
+      steerTo(p, p.tx, p.ty, sp, dt);
+    } else if (p.role === 'FW') {
       if (p.aiT <= 0) { chooseFwRun(p); p.aiT = 0.30 + 0.04 * p.slot; }
       steerTo(p, p.tx, p.ty, sp * 1.04, dt);
     } else if (p.role === 'MF') {
@@ -3983,6 +4043,7 @@
 
   // 对方控球 / 球权未定时按角色防守：后卫盯人 + 补位，中场保护中路，前锋高位逼抢或留作反击点
   function defendRole(p, dt) {
+    p.aiT = 0;
     const dir = attackDir(p.team), ownX = ownGoalX(p.team);
     const ballDepth = (ball.x - ownX) * dir;
     const sp = aiFieldSpeed(p);
@@ -4031,13 +4092,13 @@
   function defendPosition(p, dt) { defendRole(p, dt); }
   function supportPosition(p, dt) { attackSupport(p, dt); }
 
-  // AI 传球：挑一个「往前 + 身边空档大」的场上队友
+  // AI 传球兼顾推进、传球线路、接球空间和真人前插。
   function aiPass(p) {
     const dir = attackDir(p.team);
     let best = -1, bestScore = -GM;
     for (let k = 0; k < TOTAL_PLAYERS; k++) {
       const q = players[k];
-      if (!q.active || q.team !== p.team || q === p) continue;
+      if (q.team !== p.team || q === p || !canReceive(q)) continue;
       const dx = q.x - p.x, dy = q.y - p.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
       if (d < 48) continue;
@@ -4050,7 +4111,8 @@
         if (dd < space) space = dd;
       }
       const progress = (q.x - p.x) * dir;
-      let score = progress * 0.85 + space * 1.15 - d * 0.38;
+      let score = progress * 0.85 + space * 1.15 - d * 0.38 - passRisk(p, q.x, q.y) * 240;
+      if (isHumanCtrlPlayer(q) && q.dvx * dir > 0) score += 70;
       if (q.role === 'FW') score += 40;
       if (score > bestScore) { bestScore = score; best = q.i; }
     }
@@ -4060,7 +4122,7 @@
     const tx = clamp(q.x + q.vx * lead, FIELD.x + 26, FR - 26);
     const ty = clamp(q.y + q.vy * lead, FIELD.y + 26, FB - 26);
     const err = 0.03 + (1 - state.cfg.aiPass) * 0.1;
-    passBall(p, tx, ty, err);
+    passBall(p, tx, ty, err, best);
     p.passCd = 0.8;
     return best;
   }
@@ -4452,6 +4514,12 @@
 
   function updateAIAll(dt) {
     if (state.mode === 'solo') aiBoxFoulCheck(dt);
+    if (ball.passTo >= 0) {
+      const q = players[ball.passTo];
+      // 被控、球已越过接球点或减速成散球时，恢复自由争抢。
+      if (ball.owner || ball.isShot || !canReceive(q) || ball.vx * ball.vx + ball.vy * ball.vy < 140 * 140 ||
+          (q.x - ball.x) * ball.vx + (q.y - ball.y) * ball.vy <= 0) ball.passTo = -1;
+    }
     assignMarks(0);
     assignMarks(1);
     const chaser0 = chaserOf(0);
@@ -4494,7 +4562,8 @@
       if (ball.owner === p) { aiCarrier(p, dt); continue; }
       const hasBall = ball.owner !== null && ball.owner.team === p.team;
       const chaser = p.team === 0 ? chaser0 : chaser1;
-      if (hasBall) attackSupport(p, dt);
+      if (ball.passTo === p.i) chaseBall(p, dt);
+      else if (hasBall || (ball.passTo >= 0 && ball.lastTeam === p.team)) attackSupport(p, dt);
       else if (chaser === p.i) chaseBall(p, dt);
       else defendRole(p, dt);
     }
@@ -4738,6 +4807,7 @@
       if (p.pickupCd > 0) p.pickupCd -= dt;
       if (p.tackleCd > 0) p.tackleCd -= dt;
       if (p.passCd > 0) p.passCd -= dt;
+      if (p.aiT > 0) p.aiT -= dt;
       if (p.shieldT > 0) p.shieldT -= dt;
       if (p.flash > 0) p.flash -= dt;
       if (p.kickT > 0) p.kickT -= dt;
@@ -5280,6 +5350,7 @@
     ball.power = 0; ball.powerT = 0; ball.parryT = 0; ball.fxAcc = 0; ball.powerStrike = false;
     ball.homingT = 0; ball.homingX = 0; ball.homingY = 0;
     ball.trailLen = 0; ball.trailHead = 0; ball.lastTeam = pen.shooterTeam; ball.lastTouch = null;
+    ball.passTo = -1;
 
     if (pen.aiShooter) {
       // AI 射手在助跑开始前就定好本轮目标（不会偷看玩家门将的移动）
@@ -8800,6 +8871,7 @@
         vx: Math.round(ball.vx), vy: Math.round(ball.vy),
         owner: ball.owner ? ball.owner.i : -1, isShot: ball.isShot, lastTeam: ball.lastTeam,
         lastTouch: ball.lastTouch ? ball.lastTouch.i : -1, lastTouchTeam: ball.lastTouch ? ball.lastTouch.team : -1,
+        passTo: ball.passTo,
         passSafe: !!ball.passSafe,
         power: Math.round(ball.power * 100) / 100, powerT: Math.round(ball.powerT * 100) / 100,
         powerStrike: !!ball.powerStrike,
@@ -8852,6 +8924,7 @@
     setBall: function (x, y) {
       ball.owner = null; ball.vx = 0; ball.vy = 0; ball.isShot = false; ball.shotFresh = false; ball.passSafe = false;
       ball.x = x; ball.y = y; ball.speed2 = 0; ball.powerT = 0; ball.parryT = 0; ball.trailLen = 0;
+      ball.passTo = -1;
     },
     setControl: function (i, x, y) {
       if (i < 0 || i > 3) return;
@@ -8988,6 +9061,7 @@
     kickBall: function (vx, vy) {
       ball.owner = null; ball.vx = vx; ball.vy = vy; ball.speed2 = vx * vx + vy * vy;
       ball.isShot = false; ball.shotFresh = false; ball.powerT = 0; ball.parryT = 0; ball.passSafe = false;
+      ball.passTo = -1;
     },
     setHoming: function (x, y, t) { ball.homingX = x; ball.homingY = y; ball.homingT = t; },
     setStun: function (i, t) {
